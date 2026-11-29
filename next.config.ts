@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { REDIRECTS_LEGADOS } from "./lib/seo/redirects-legados";
 
 // Host do Supabase Storage, derivado da URL do projeto. Espelha `hostDoSupabase`
 // (lib/imoveis/imagem-otimizada.ts), que este arquivo não consegue importar pelo
@@ -67,6 +68,7 @@ const nextConfig: NextConfig = {
         destination: "/sobre/",
         permanent: true,
       },
+      ...REDIRECTS_LEGADOS,
     ];
   },
 };

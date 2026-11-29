@@ -38,7 +38,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 renderização.
 
 Suíte em Vitest: `npm test` — 1770 passando + 1 *expected fail*, que é intencional
-e deve continuar existindo. Migrations em `supabase/migrations/`; a última é a **039**.
+e deve continuar existindo. Migrations em `supabase/migrations/`; a última é a **040**.
 
 **Migrations são aplicadas pelo workflow `.github/workflows/migrations-supabase.yml`**:
 o merge em `Preview` roda `supabase db push` no job `aplicar` (environment
