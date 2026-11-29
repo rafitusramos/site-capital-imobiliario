@@ -59,7 +59,7 @@ As 11 URLs (/, /financiamento/, /home_equity/, /blog/, /sobre/, /imoveis/, /poli
 
 - Artigos no sitemap: **15**. Links internos únicos coletados (inclui nav, rodapé e CTA do artigo): **37**.
 - Resultado: **37/37 terminam em 200, 0 404**.
-- Links que passam por redirect (esperado: a migration 040 só roda no merge em Preview, então os artigos ainda carregam os links antigos): 6 dos 13 links legados são ainda referenciados pelos artigos (`/blog/taxas-financiamento-imobiliario-2026`, `/blog/como-usar-fgts-financiamento-2026`, `/blog/custos-compra-imovel-itbi-escritura-registro`, `/blog/portabilidade-financiamento-imobiliario`, `/blog/quanto-meu-imovel-libera-credito`, `/blog/sac-ou-price-qual-tabela-escolher`, `/blog/condominios-vinhedo-analise-mercado`, `/simulador/financiamento`, `/simulador/home-equity`, `/home-equity/simulador`, `/financiamento/simulador`, `/fiananciamento`, `/home-equity/`), todos resolvendo por 308 -> 200 (alguns sem barra final: 308 de barra + 308 do mapa + 200). Os demais links com apenas barra faltando também terminam em 200.
+- Links que ainda passam por redirect (esperado: a migration 040 só roda no merge em Preview): 15 dos 37 caminhos únicos têm ao menos um salto. Destes, 13 são os sources legados do PR (todos os 13 aparecem nos artigos, via 308 direto ou 308 de barra + 308 do mapa, terminando em 200); os outros 2 variantes sem barra final (`/imoveis`, `/financiamento`, `/blog/home-equity-...`) apenas ganham a barra. Todos terminam em 200.
 - Pós-merge, sugere-se repetir o rastreamento: após a 040, o esperado é nenhum link legado restante.
 
 ### 4. `/imoveis/` headings
