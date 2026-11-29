@@ -280,6 +280,8 @@ export function ImoveisFiltro({ imoveis, tipos, fases }: ImoveisFiltroProps) {
 
       <section className="im-lista-secao">
         <div className="wrap">
+          {/* Sem este h2 a listagem pulava do h1 direto para os h3 dos cards. */}
+          <h2 className="sr-only">Imóveis disponíveis</h2>
           {filtrados.length > 0 ? (
             <div className="im-grid">
               {filtrados.map((imovel) => (
