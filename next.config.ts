@@ -21,14 +21,20 @@ const nextConfig: NextConfig = {
     "/api/admin/crm/simulacao": ["./node_modules/@sparticuz/chromium/bin/**"],
   },
   images: {
-    // Só as fotos de imóvel passam pelo otimizador: o bucket público e nada além
-    // (o resto do site segue com <img>). Qualquer outra URL vai `unoptimized`
-    // no componente (ver lib/imoveis/imagem-otimizada.ts).
+    // Só duas coisas passam pelo otimizador: as fotos de imóvel (`imovel-images`)
+    // e as capas do blog (`blog-images`), ambos buckets públicos do projeto. Qualquer
+    // outra URL vai `unoptimized` no componente (ver lib/imoveis/imagem-otimizada.ts).
+    // A foto do Rafael é arquivo local e dispensa remotePattern.
     remotePatterns: [
       {
         protocol: "https",
         hostname: hostDoSupabase(),
         pathname: "/storage/v1/object/public/imovel-images/**",
+      },
+      {
+        protocol: "https",
+        hostname: hostDoSupabase(),
+        pathname: "/storage/v1/object/public/blog-images/**",
       },
     ],
     formats: ["image/avif", "image/webp"],
