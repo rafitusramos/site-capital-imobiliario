@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import "@/styles/home.css";
 import { IMAGEM_OG_PADRAO, OG_IMAGEM_PADRAO } from "@/lib/og";
 
@@ -157,7 +158,13 @@ export default function HomePage() {
           <h2 className="reveal d1">Um único interlocutor, do diagnóstico ao registro</h2>
           <div className="quem reveal d1">
             <div className="foto">
-              <img src="/images/rafael-teixeira.jpg" alt="Rafael Teixeira, corretor de imóveis e correspondente bancário" />
+              <Image
+                src="/images/rafael-teixeira.jpg"
+                alt="Rafael Teixeira, corretor de imóveis e correspondente bancário"
+                width={1122}
+                height={1402}
+                sizes="150px"
+              />
             </div>
             <div>
               <p>
