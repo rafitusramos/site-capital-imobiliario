@@ -33,9 +33,12 @@ export function SiteNav() {
     <nav className="topbar" aria-label="Principal">
       <div className="wrap">
         <a className="marca" href="/" aria-label="RT Rafael Teixeira Capital Imobiliário, início">
-          <span className="selo" aria-hidden="true">RT</span>
+          {/* Os {" "} separam as palavras no texto do link: sem eles o JSX cola
+              "RTRafael TeixeiraCapital Imobiliário" e o aria-label deixa de conter
+              o texto visível (WCAG 2.5.3). Não mudam o visual (flex e small em bloco). */}
+          <span className="selo" aria-hidden="true">RT</span>{" "}
           <span className="nome">
-            Rafael Teixeira
+            Rafael Teixeira{" "}
             <small>Capital Imobiliário</small>
           </span>
         </a>

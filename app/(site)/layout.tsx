@@ -66,9 +66,10 @@ export default function RootLayout({
             >
               <span className="selo" aria-hidden="true">
                 RT
-              </span>
+              </span>{" "}
+              {/* {" "} separa as palavras do nome acessível; ver SiteNav. */}
               <span className="nome">
-                Rafael Teixeira
+                Rafael Teixeira{" "}
                 <small>Capital Imobiliário</small>
               </span>
             </a>
