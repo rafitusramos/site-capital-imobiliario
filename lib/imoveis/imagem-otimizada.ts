@@ -7,6 +7,7 @@
 export const HOST_SUPABASE_PADRAO = "lqiztovibxbrertyxead.supabase.co";
 
 const CAMINHO_BUCKET = "/storage/v1/object/public/imovel-images/";
+const CAMINHO_BUCKET_BLOG = "/storage/v1/object/public/blog-images/";
 
 /**
  * Host do Supabase a partir da URL do projeto. Espelhado Ã  mÃ£o em
@@ -55,3 +56,23 @@ export const SIZES_FOTO_UNICA = "(min-width: 1024px) 540px, (min-width: 672px) 6
 export const SIZES_LIGHTBOX = "(min-width: 1024px) 960px, 92vw";
 /** Card da listagem (.im-grid): 3 colunas de ~344px acima de 900px, 2 até 600px, 1 abaixo. */
 export const SIZES_CARD = "(min-width: 901px) 344px, (min-width: 601px) 50vw, 100vw";
+
+/**
+ * Capas do blog: o bucket público `blog-images` também está em
+ * `images.remotePatterns` (next.config.ts). Outro bucket ou host vai
+ * `unoptimized`, como nas fotos de imóvel.
+ */
+export function ehCapaDeBlogOtimizavel(
+  url: string | null | undefined,
+  host: string = hostDoSupabase(process.env.NEXT_PUBLIC_SUPABASE_URL),
+): boolean {
+  if (!url) return false;
+  return url.startsWith(`https://${host}${CAMINHO_BUCKET_BLOG}`);
+}
+
+/** Card do blog (.post-grade, styles/blog.css): 3 colunas de ~328px acima de 900px, 2 até 600px, 1 abaixo. */
+export const SIZES_CARD_BLOG = "(min-width: 901px) 328px, (min-width: 601px) 50vw, 100vw";
+/** Card em destaque (.post-destaque): coluna de 1.15fr em 1032px (~552px) acima de 760px; 1 coluna abaixo. */
+export const SIZES_DESTAQUE_BLOG = "(min-width: 761px) 552px, 100vw";
+/** Capa do artigo (.artigo-corpo): 1032px úteis a partir de 1080px; abaixo, tela menos 2x24px de padding. */
+export const SIZES_CAPA_ARTIGO = "(min-width: 1080px) 1032px, calc(100vw - 48px)";

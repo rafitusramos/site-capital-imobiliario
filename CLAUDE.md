@@ -324,7 +324,13 @@ para fazer numa imagem servida em página pública.
 - **Fotos servidas por `next/image`** (`components/imoveis/ImagemImovel.tsx`), só as
   do bucket público `imovel-images`: `images.remotePatterns` em `next.config.ts` (host
   derivado de `NEXT_PUBLIC_SUPABASE_URL`) e predicado `ehImagemOtimizavel`
-  (`lib/imoveis/imagem-otimizada.ts`); URL fora do bucket vai `unoptimized`. A lista
+  (`lib/imoveis/imagem-otimizada.ts`); URL fora do bucket vai `unoptimized`.
+  **As capas do blog (bucket público `blog-images`) também passam pelo otimizador**
+  (`PostCard`/`PostCardDestaque` e a capa do artigo, que segue `priority`), com o
+  predicado `ehCapaDeBlogOtimizavel` e `sizes` em `SIZES_CARD_BLOG`/`SIZES_DESTAQUE_BLOG`/
+  `SIZES_CAPA_ARTIGO`; a foto local do Rafael (`/images/rafael-teixeira.jpg`) em home e
+  `/sobre/` também usa `next/image`. Capa nova do blog tem nome UUID (`upsert: false`),
+  então o cache de 1 ano é seguro; não regrave um arquivo existente no mesmo nome. A lista
   `deviceSizes`/`imageSizes` é curta de propósito: cada largura x formato é uma
   transformação e o Hobby tem cota mensal; não acrescente tamanho sem motivo. Os
   `sizes` espelham o CSS (a foto ativa do carrossel é escalada 1.5x). og:image,

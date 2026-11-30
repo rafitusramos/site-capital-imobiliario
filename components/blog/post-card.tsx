@@ -1,5 +1,11 @@
+import Image from "next/image";
 import Link from "next/link";
 import { corCategoria } from "@/lib/blog/blog";
+import {
+  SIZES_CARD_BLOG,
+  SIZES_DESTAQUE_BLOG,
+  ehCapaDeBlogOtimizavel,
+} from "@/lib/imoveis/imagem-otimizada";
 
 type PostCardProps = {
   slug: string;
@@ -12,6 +18,16 @@ type PostCardProps = {
   categoriaSlug: string | null;
   mostrarResumo?: boolean;
 };
+
+/**
+ * Capa do card pelo otimizador do next/image (só o bucket `blog-images`; outra
+ * URL vai `unoptimized`). `alt=""` de propósito: o <h2>/<h3> ao lado, dentro do
+ * mesmo link, já diz o mesmo. `fill` dentro de `.post-card-img` (position:relative
+ * e aspect-ratio próprios), então o layout não muda.
+ */
+function CapaCard({ src, sizes }: { src: string; sizes: string }) {
+  return <Image src={src} alt="" fill sizes={sizes} unoptimized={!ehCapaDeBlogOtimizavel(src)} />;
+}
 
 function metaTexto(categoriaNome: string | null, data: string) {
   return categoriaNome ? `${categoriaNome} · ${data}` : data;
@@ -47,7 +63,7 @@ export function PostCard({
       href={`/blog/${slug}/`}
     >
       <div className="post-card-img">
-        {imagem ? <img src={imagem} alt="" /> : null}
+        {imagem ? <CapaCard src={imagem} sizes={SIZES_CARD_BLOG} /> : null}
         {badgeRotulo(rotulo, categoriaSlug)}
         <span className="post-seta" aria-hidden="true">
           →
@@ -76,7 +92,7 @@ export function PostCardDestaque({
   return (
     <Link className="post-destaque reveal" href={`/blog/${slug}/`}>
       <div className="post-card-img">
-        {imagem ? <img src={imagem} alt="" /> : null}
+        {imagem ? <CapaCard src={imagem} sizes={SIZES_DESTAQUE_BLOG} /> : null}
         {badgeRotulo(rotulo, categoriaSlug)}
       </div>
       <div className="post-card-corpo">

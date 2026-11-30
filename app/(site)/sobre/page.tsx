@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import "@/styles/sobre.css";
 import { IMAGEM_OG_PADRAO, OG_IMAGEM_PADRAO } from "@/lib/og";
 import { montarBreadcrumb } from "@/lib/seo/breadcrumb";
@@ -57,9 +58,12 @@ export default function SobrePage() {
           <div className="reveal d1">
             <div className="foto-rafael">
               <span className="fallback" aria-hidden="true">RT</span>
-              <img
+              <Image
                 src="/images/rafael-teixeira.jpg"
                 alt="Rafael Teixeira, corretor de imóveis e correspondente bancário"
+                width={1122}
+                height={1402}
+                sizes="320px"
               />
             </div>
           </div>

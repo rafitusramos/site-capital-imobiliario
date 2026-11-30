@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -19,6 +20,7 @@ import { montarJsonLdArtigo } from "@/lib/blog/json-ld";
 import { imagemOg, SITE_NOME } from "@/lib/og";
 import { CaixaAutor } from "@/components/blog/CaixaAutor";
 import { AUTOR } from "@/lib/autor";
+import { SIZES_CAPA_ARTIGO, ehCapaDeBlogOtimizavel } from "@/lib/imoveis/imagem-otimizada";
 import {
   dataDeModificacao,
   dataDeRevisaoVisivel,
@@ -131,7 +133,17 @@ export default async function PaginaArtigo({ params }: PaginaArtigoProps) {
 
             {post.cover_image ? (
               <figure className="artigo-imagem">
-                <img src={post.cover_image} alt={post.title} loading="eager" fetchPriority="high" />
+                {/* LCP do artigo: priority antecipa o preload; fetchPriority põe a prioridade alta nele. */}
+                <Image
+                  src={post.cover_image}
+                  alt={post.title}
+                  width={1200}
+                  height={675}
+                  sizes={SIZES_CAPA_ARTIGO}
+                  priority
+                  fetchPriority="high"
+                  unoptimized={!ehCapaDeBlogOtimizavel(post.cover_image)}
+                />
               </figure>
             ) : null}
 
