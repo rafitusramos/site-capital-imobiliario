@@ -32,7 +32,7 @@ export function SiteNav() {
   return (
     <nav className="topbar" aria-label="Principal">
       <div className="wrap">
-        <a className="marca" href="/" aria-label="Rafael Teixeira, Capital Imobiliário — início">
+        <a className="marca" href="/" aria-label="RT Rafael Teixeira Capital Imobiliário, início">
           <span className="selo" aria-hidden="true">RT</span>
           <span className="nome">
             Rafael Teixeira

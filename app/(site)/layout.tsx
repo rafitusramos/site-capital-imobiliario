@@ -62,7 +62,7 @@ export default function RootLayout({
             <a
               className="marca marca-footer"
               href="#topo"
-              aria-label="Rafael Teixeira, Capital Imobiliário — topo"
+              aria-label="RT Rafael Teixeira Capital Imobiliário, topo"
             >
               <span className="selo" aria-hidden="true">
                 RT
