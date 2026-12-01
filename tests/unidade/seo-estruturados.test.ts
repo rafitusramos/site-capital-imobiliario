@@ -45,7 +45,7 @@ describe("montarFaqPage", () => {
     expect(FAQ_FINANCIAMENTO).toHaveLength(9);
     expect(FAQ_HOME_EQUITY).toHaveLength(9);
     expect(FAQ_CONSORCIO.length).toBeGreaterThanOrEqual(6);
-    expect(FAQ_CONSORCIO.length).toBeLessThanOrEqual(8);
+    expect(FAQ_CONSORCIO.length).toBeLessThanOrEqual(10);
     for (const f of [...FAQ_FINANCIAMENTO, ...FAQ_HOME_EQUITY, ...FAQ_CONSORCIO]) {
       expect(f.pergunta.trim()).not.toBe("");
       expect(f.resposta).not.toMatch(/\s{2,}|\n/);
@@ -54,6 +54,17 @@ describe("montarFaqPage", () => {
 });
 
 describe("FAQ_CONSORCIO", () => {
+  it("explica os tipos de lance e cobre os três segmentos", () => {
+    const lance = FAQ_CONSORCIO.find((f) => f.pergunta === "Quais são os tipos de lance?");
+    expect(lance).toBeDefined();
+    expect(lance!.resposta).toMatch(/fixo/i);
+    expect(lance!.resposta).toMatch(/livre/i);
+    expect(lance!.resposta).toMatch(/fidelidade/i);
+    const texto = FAQ_CONSORCIO.map((f) => f.resposta).join(" ");
+    expect(texto).toMatch(/autom[óo]vel/i);
+    expect(texto).toMatch(/caminh[ãõ]o|caminh[õo]es/i);
+  });
+
   it("não cita percentual nem promete contemplação ou rapidez", () => {
     const texto = FAQ_CONSORCIO.map((f) => `${f.pergunta} ${f.resposta}`).join(" ");
     expect(texto).not.toMatch(/\d\s*%/);

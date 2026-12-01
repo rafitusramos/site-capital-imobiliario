@@ -86,8 +86,8 @@ export const FAQ_HOME_EQUITY: FaqItem[] = [
 // percentual, taxa, prazo médio de contemplação nem prometer contemplação ou aprovação.
 export const FAQ_CONSORCIO: FaqItem[] = [
   {
-    "pergunta": "O que é consórcio imobiliário?",
-    "resposta": "É um grupo de pessoas que se reúnem, sob a gestão de uma administradora, para formar uma poupança coletiva. Todo mês, as parcelas de todos compõem um fundo, e cada mês um ou mais participantes são contemplados com uma carta de crédito para comprar um imóvel. Não é financiamento: não há empréstimo de um banco, e sim a divisão de um fundo entre os participantes do grupo."
+    "pergunta": "O que é consórcio?",
+    "resposta": "É um grupo de pessoas que se reúnem, sob a gestão de uma administradora, para formar uma poupança coletiva. Todo mês, as parcelas de todos compõem um fundo, e cada mês um ou mais participantes são contemplados com uma carta de crédito para comprar um imóvel, um automóvel ou um veículo pesado, conforme o grupo escolhido. Não é financiamento: não há empréstimo de um banco, e sim a divisão de um fundo entre os participantes do grupo."
   },
   {
     "pergunta": "Consórcio tem juros?",
@@ -98,16 +98,20 @@ export const FAQ_CONSORCIO: FaqItem[] = [
     "resposta": "A contemplação acontece por sorteio ou por lance. No sorteio, o participante em dia com as parcelas concorre ao número sorteado. No lance, ele oferece um valor adicional para antecipar a contemplação, e vence a oferta definida pelas regras do grupo. Não é possível garantir quando, nem se, um participante será contemplado: depende do grupo e da assembleia."
   },
   {
+    "pergunta": "Quais são os tipos de lance?",
+    "resposta": "No lance fixo, o percentual é definido previamente no regulamento do grupo: quem oferta paga exatamente aquele percentual, e, se houver mais ofertantes do que cotas a contemplar, o desempate segue o regulamento, geralmente por sorteio. No lance livre, o consorciado oferta o percentual que quiser, e vencem as maiores ofertas na assembleia, até o número de contemplações disponíveis. O lance fidelidade é oferecido por algumas administradoras a quem está em dia com as parcelas e, em geral, tem um tempo mínimo no grupo; o percentual e as regras são próprios e constam do regulamento. Regras, percentuais, a possibilidade de lance embutido (uso de parte da própria carta) e a forma de pagar o lance variam por administradora e grupo: confira no regulamento antes de contratar. Nenhum tipo de lance garante a contemplação."
+  },
+  {
     "pergunta": "O que é a carta de crédito e como posso usá-la?",
-    "resposta": "É o valor liberado ao participante contemplado para comprar um imóvel, construir ou reformar, conforme as regras da administradora e do contrato. O imóvel é, em geral, dado como garantia da operação, e a administradora faz a análise de crédito e da documentação antes de liberar o recurso."
+    "resposta": "É o valor liberado ao participante contemplado para comprar um imóvel (ou construir e reformar), um automóvel ou um veículo pesado, como caminhão, ônibus, máquina ou implemento, conforme as regras da administradora e do contrato. O bem adquirido é, em geral, dado como garantia da operação, e a administradora faz a análise de crédito e da documentação antes de liberar o recurso."
   },
   {
     "pergunta": "Posso usar FGTS no consórcio?",
-    "resposta": "Em alguns casos, sim, conforme as regras do fundo e da administradora, e normalmente para o pagamento do lance ou das parcelas de um imóvel residencial que atenda às condições do FGTS. Cada situação precisa ser conferida com a administradora antes de contar com esse recurso."
+    "resposta": "O FGTS vale apenas para imóvel, nunca para automóvel nem para veículo pesado. No consórcio de imóvel, em alguns casos é possível usá-lo, conforme as regras do fundo e da administradora, e normalmente para o pagamento do lance ou das parcelas de um imóvel residencial que atenda às condições do FGTS. Cada situação precisa ser conferida com a administradora antes de contar com esse recurso."
   },
   {
     "pergunta": "Qual a diferença entre consórcio e financiamento?",
-    "resposta": "No financiamento, o banco libera o crédito após a aprovação e cobra juros pelo prazo. No consórcio, não há juros, mas o crédito só chega com a contemplação, que não tem data garantida. Por isso, o financiamento costuma atender quem precisa do imóvel agora, e o consórcio, quem pode planejar a compra com mais folga. Quem tem pressa nem sempre deve escolher o consórcio."
+    "resposta": "No financiamento, o banco libera o crédito após a aprovação e cobra juros pelo prazo. No consórcio, não há juros, mas o crédito só chega com a contemplação, que não tem data garantida. Aqui a comparação vale para imóvel, que é onde os dois se encontram. Por isso, o financiamento costuma atender quem precisa do imóvel agora, e o consórcio, quem pode planejar a compra com mais folga. Quem tem pressa nem sempre deve escolher o consórcio."
   },
   {
     "pergunta": "Posso sair do consórcio ou vender minha cota?",

@@ -108,10 +108,11 @@ export default function HomePage() {
                 <span className="card-seta" aria-hidden="true">→</span>
               </div>
               <div className="card-corpo">
-                <h3>Consórcio Imobiliário</h3>
+                <h3>Consórcio</h3>
                 <p>
-                  Aquisição planejada, sem juros, com taxa de administração e contemplação por
-                  sorteio ou lance. Entenda como funciona e se faz sentido para o seu caso.
+                  Compra planejada de imóvel, automóvel ou veículo pesado, sem juros, com taxa de
+                  administração e contemplação por sorteio ou lance. Entenda como funciona e se faz
+                  sentido para o seu caso.
                 </p>
                 <span className="card-meta">Conhecer o consórcio →</span>
               </div>

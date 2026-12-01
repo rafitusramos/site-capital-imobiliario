@@ -17,9 +17,10 @@ import { IMAGEM_OG_PADRAO, OG_IMAGEM_PADRAO } from "@/lib/og";
 // consórcio aparecer sem novo deploy.
 export const revalidate = 3600;
 
-const TITULO = "Consórcio imobiliário — Rafael Teixeira · Capital Imobiliário";
+const TITULO =
+  "Consórcio de imóveis, automóveis e veículos pesados — Rafael Teixeira · Capital Imobiliário";
 const DESCRICAO =
-  "Entenda como funciona o consórcio imobiliário: carta de crédito, taxa de administração, sorteio e lance, sem juros. Atendimento em Vinhedo e região. Rafael Teixeira · Capital Imobiliário.";
+  "Entenda como funciona o consórcio de imóveis, automóveis e veículos pesados: carta de crédito, taxa de administração, sorteio e tipos de lance, sem juros. Atendimento em Vinhedo e região. Rafael Teixeira · Capital Imobiliário.";
 
 export const metadata: Metadata = {
   title: TITULO,
@@ -28,18 +29,18 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Rafael Teixeira · Capital Imobiliário",
-    title: "Consórcio imobiliário — compra planejada, sem juros",
+    title: "Consórcio de imóveis, automóveis e veículos pesados — compra planejada, sem juros",
     description:
-      "Como funciona a carta de crédito, a taxa de administração, o sorteio e o lance, e quando o consórcio faz sentido no seu plano de compra.",
+      "Como funciona a carta de crédito, a taxa de administração, o sorteio e os tipos de lance (fixo, livre e fidelidade), e quando o consórcio faz sentido no seu plano de compra.",
     url: "/consorcio/",
     images: [IMAGEM_OG_PADRAO],
     locale: "pt_BR",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Consórcio imobiliário — compra planejada, sem juros",
+    title: "Consórcio de imóveis, automóveis e veículos pesados — compra planejada, sem juros",
     description:
-      "Carta de crédito, taxa de administração, sorteio e lance: o que é o consórcio e para quem ele faz sentido.",
+      "Carta de crédito, taxa de administração, sorteio e lance: o que é o consórcio de imóveis, automóveis e veículos pesados e para quem ele faz sentido.",
     images: [OG_IMAGEM_PADRAO],
   },
 };
@@ -50,14 +51,14 @@ const servicoJsonLd = {
     {
       "@type": "Service",
       "@id": `${SITE_URL}/consorcio/#servico`,
-      name: "Consórcio imobiliário — orientação e intermediação",
-      serviceType: "Intermediação de consórcio imobiliário",
+      name: "Consórcio de imóveis, automóveis e veículos pesados — orientação e intermediação",
+      serviceType: "Intermediação de consórcio de imóveis, automóveis e veículos pesados",
       provider: { "@id": `${SITE_URL}/#negocio` },
       areaServed: areaServida(),
       description:
-        "Orientação sobre consórcio imobiliário: como funcionam a carta de crédito, a taxa de administração, o sorteio e o lance, e análise de quando ele faz sentido para o objetivo de cada pessoa. As condições dependem da administradora e do grupo.",
+        "Orientação sobre consórcio de imóveis, automóveis e veículos pesados: como funcionam a carta de crédito, a taxa de administração, o sorteio e os tipos de lance (fixo, livre e fidelidade), e análise de quando ele faz sentido para o objetivo de cada pessoa. As condições dependem da administradora e do grupo.",
     },
-    montarBreadcrumb([{ nome: "Consórcio imobiliário" }]),
+    montarBreadcrumb([{ nome: "Consórcio" }]),
     montarFaqPage(FAQ_CONSORCIO),
   ].filter(Boolean),
 };
@@ -74,11 +75,11 @@ export default async function ConsorcioPage() {
 
       <header className="hero" id="topo">
         <div className="wrap">
-          <h1 className="reveal d1">Comprar o imóvel com planejamento, sem pagar juros.</h1>
+          <h1 className="reveal d1">Comprar com planejamento, sem pagar juros.</h1>
           <p className="sub reveal d2">
-            O consórcio imobiliário é um caminho para quem pode esperar a contemplação e prefere
-            substituir os juros por uma taxa de administração conhecida desde o contrato. Eu
-            explico como funciona e se faz sentido para o seu caso.
+            O consórcio é um caminho para quem pode esperar a contemplação e prefere substituir os
+            juros por uma taxa de administração conhecida desde o contrato. Serve para imóvel,
+            automóvel e veículo pesado. Eu explico como funciona e se faz sentido para o seu caso.
           </p>
           <a className="cta reveal d3" href="#contato" data-abrir-lead>
             Quero conhecer o consórcio
@@ -93,11 +94,42 @@ export default async function ConsorcioPage() {
           <div className="marcas reveal d1">
             <span>Carta de crédito</span>
             <span>Sorteio e lance</span>
+            <span>Imóvel, automóvel e pesados</span>
             <span>Sem juros</span>
             <span>Vinhedo e região</span>
           </div>
         </div>
       </div>
+
+      <section>
+        <div className="wrap">
+          <div className="eyebrow reveal">O que dá para comprar</div>
+          <h2 className="reveal d1">Uma carta de crédito, três tipos de compra</h2>
+          <div className="metodo">
+            <div className="item reveal">
+              <h3>Imóvel</h3>
+              <p>
+                Compra de imóvel, construção ou reforma, conforme as regras do contrato. É o único
+                segmento em que o FGTS pode entrar, quando a administradora e o grupo permitem.
+              </p>
+            </div>
+            <div className="item reveal d1">
+              <h3>Automóvel</h3>
+              <p>
+                Compra de um carro ou troca do que você tem hoje. A carta é usada na aquisição do
+                veículo, dentro das regras do grupo escolhido.
+              </p>
+            </div>
+            <div className="item reveal d2">
+              <h3>Veículo pesado</h3>
+              <p>
+                Caminhão, ônibus, máquina ou implemento, para quem trabalha com transporte, obra ou
+                campo, ou quer renovar a frota. As regras de uso da carta são as do grupo escolhido.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <section>
         <div className="wrap">
@@ -121,7 +153,10 @@ export default async function ConsorcioPage() {
             <div className="col nao reveal d2">
               <h3>Não recomendo avançar se você</h3>
               <ul>
-                <li>Precisa do imóvel agora: a contemplação não tem data garantida</li>
+                <li>
+                  Precisa do bem agora, seja imóvel, carro ou caminhão: a contemplação não tem data
+                  garantida
+                </li>
                 <li>
                   Não tem folga no orçamento para manter as parcelas em dia durante todo o prazo
                 </li>
@@ -146,8 +181,8 @@ export default async function ConsorcioPage() {
                 <div className="tempo">Conversa</div>
                 <h3>Entendemos o seu objetivo</h3>
                 <p>
-                  Compra, obra ou investimento, o valor da carta e o prazo que cabe no seu
-                  orçamento. É a partir daí que se escolhe o plano.
+                  O que você quer comprar (imóvel, automóvel ou veículo pesado), o valor da
+                  carta e o prazo que cabe no seu orçamento. É a partir daí que se escolhe o plano.
                 </p>
               </div>
               <div className="num-v">01</div>
@@ -171,7 +206,7 @@ export default async function ConsorcioPage() {
                 <p>
                   Todo mês há contemplações por sorteio e por lance. Quem está em dia concorre; o
                   lance é um valor a mais, oferecido para antecipar a contemplação, e não garante
-                  que ela aconteça.
+                  que ela aconteça. Os tipos de lance estão explicados logo abaixo.
                 </p>
               </div>
               <div className="num-v">03</div>
@@ -182,7 +217,7 @@ export default async function ConsorcioPage() {
                 <div className="tempo">Contemplação</div>
                 <h3>Uso da carta de crédito</h3>
                 <p>
-                  Contemplado, você escolhe o imóvel dentro das regras do contrato. A
+                  Contemplado, você escolhe o bem (imóvel, automóvel ou veículo pesado) dentro das regras do contrato. A
                   administradora analisa o crédito e a documentação antes de liberar o valor ao
                   vendedor.
                 </p>
@@ -192,15 +227,56 @@ export default async function ConsorcioPage() {
         </div>
       </section>
 
+      <section id="tipos-de-lance">
+        <div className="wrap">
+          <div className="eyebrow reveal">Tipos de lance</div>
+          <h2 className="reveal d1">Três formas de ofertar um lance</h2>
+          <p className="intro reveal d1" style={{ maxWidth: "62ch", margin: "12px 0 0" }}>
+            O lance é um valor oferecido na assembleia para tentar antecipar a contemplação. Ele
+            não garante que ela aconteça, e cada grupo define quais modalidades existem.
+          </p>
+          <div className="metodo">
+            <div className="item reveal">
+              <h3>Lance fixo</h3>
+              <p>
+                O percentual é definido previamente no regulamento do grupo, e quem oferta paga
+                aquele percentual. Se houver mais ofertantes do que cotas a contemplar, o desempate
+                segue o regulamento, geralmente por sorteio.
+              </p>
+            </div>
+            <div className="item reveal d1">
+              <h3>Lance livre</h3>
+              <p>
+                O consorciado oferta o percentual que quiser. Vencem as maiores ofertas na
+                assembleia, até o número de contemplações disponíveis naquele mês.
+              </p>
+            </div>
+            <div className="item reveal d2">
+              <h3>Lance fidelidade</h3>
+              <p>
+                Modalidade oferecida por algumas administradoras a quem está em dia com as parcelas
+                e, em geral, tem um tempo mínimo no grupo. O percentual e as regras são próprios e
+                constam do regulamento.
+              </p>
+            </div>
+          </div>
+          <p className="intro reveal d2" style={{ maxWidth: "62ch", margin: "24px 0 0" }}>
+            Regras, percentuais, a possibilidade de lance embutido (uso de parte da própria carta)
+            e a forma de pagamento do lance variam por administradora e grupo. Confira tudo no
+            regulamento antes de contratar.
+          </p>
+        </div>
+      </section>
+
       <section className="compare">
         <div className="wrap">
-          <div className="eyebrow reveal">Consórcio e financiamento</div>
+          <div className="eyebrow reveal">Consórcio e financiamento de imóvel</div>
           <h2 className="reveal d1">Dois caminhos para o mesmo imóvel</h2>
           <p className="intro reveal d1">
-            Os dois servem para comprar um imóvel, mas funcionam de formas diferentes. A escolha
-            depende do seu prazo, da sua renda e de quanto você pode esperar.
+            Para quem quer comprar um imóvel, os dois caminhos servem, mas funcionam de formas
+            diferentes. A escolha depende do seu prazo, da sua renda e de quanto você pode esperar.
           </p>
-          <div className="tab-scroll reveal d2" aria-label="Comparação qualitativa entre consórcio e financiamento">
+          <div className="tab-scroll reveal d2" aria-label="Comparação qualitativa entre consórcio e financiamento de imóvel">
             <table className="tabela">
               <thead>
                 <tr>
@@ -258,7 +334,7 @@ export default async function ConsorcioPage() {
             </table>
           </div>
           <p className="disclaimer">
-            Comparação qualitativa, sem valores: percentuais, prazos e regras dependem da
+            Comparação qualitativa para imóvel, sem valores: percentuais, prazos e regras dependem da
             administradora e do grupo, e devem ser conferidos no contrato. Não constitui oferta
             de crédito nem promessa de contemplação.
           </p>
@@ -280,7 +356,7 @@ export default async function ConsorcioPage() {
             <div className="item reveal d1">
               <h3>Contrato lido junto</h3>
               <p>
-                Taxa de administração, fundo de reserva, regras de desistência e de uso do FGTS:
+                Taxa de administração, fundo de reserva, regras de desistência e, no caso de imóvel, de uso do FGTS:
                 tudo o que pesa no custo está no contrato, e nós o lemos com calma.
               </p>
             </div>
@@ -312,7 +388,7 @@ export default async function ConsorcioPage() {
         <div className="wrap">
           <h2 className="reveal">Quer entender se o consórcio cabe no seu plano?</h2>
           <p className="intro reveal d1" style={{ maxWidth: "58ch", margin: "12px 0 24px" }}>
-            Conte o seu objetivo e o valor da carta que você tem em mente. Eu retorno em até 1
+            Conte o que você quer comprar, o seu objetivo e o valor da carta que você tem em mente. Eu retorno em até 1
             dia útil, sem compromisso.
           </p>
           <a className="cta reveal d2" href="#contato" data-abrir-lead>

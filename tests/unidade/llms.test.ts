@@ -29,6 +29,14 @@ describe("montarLlmsTxt", () => {
     expect(t).toContain("## Opcional");
   });
 
+  test("a página de consórcio é descrita com os três segmentos", () => {
+    const t = montarLlmsTxt(base);
+    const linha = t.split("\n").find((l) => l.includes("/consorcio/"))!;
+    expect(linha).toMatch(/im[óo]veis/i);
+    expect(linha).toMatch(/autom[óo]veis/i);
+    expect(linha).toMatch(/pesados/i);
+  });
+
   test("sem dados, não há seção de artigos nem de imóveis", () => {
     const t = montarLlmsTxt(base);
     expect(t).not.toContain("## Artigos");
