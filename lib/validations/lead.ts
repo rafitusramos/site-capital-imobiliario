@@ -3,9 +3,8 @@ import { cpfValido, telefoneValido } from "@/lib/financeiro";
 import { isoDataNascimentoValida } from "@/lib/data-nascimento";
 
 /**
- * Schemas Zod para os leads capturados hoje pelo site (financiamento,
- * home-equity, imóveis — consórcio fica de fora, é o único tipo inativo
- * em lead_tipos). Cada schema normaliza (remove máscara) e valida no
+ * Schemas Zod para os leads capturados pelo site (financiamento, home-equity,
+ * consórcio, imóveis). Cada schema normaliza (remove máscara) e valida no
  * servidor, independente do que o cliente mandou — não confia na
  * formatação do input.
  */
@@ -120,13 +119,51 @@ export const leadImovelSchema = z.object({
   observacoes: z.string().optional(),
 });
 
+/** Prazo do consórcio: o formulário oferece faixas e envia o teto de cada uma (meses). */
+export const PRAZOS_CONSORCIO = [60, 120, 180, 240] as const;
+
+/** Segmentos da landing /consorcio/. O valor vai para `lead_consorcio.segmento` (texto livre). */
+export const SEGMENTOS_CONSORCIO = ["imovel", "veiculo", "pesados"] as const;
+export type SegmentoConsorcio = (typeof SEGMENTOS_CONSORCIO)[number];
+
+export const ROTULOS_SEGMENTO_CONSORCIO: Record<SegmentoConsorcio, string> = {
+  imovel: "Imóvel",
+  veiculo: "Automóvel",
+  pesados: "Veículo pesado",
+};
+
+/** Objetivos por segmento. O texto legível é o que fica gravado em `objetivo`. */
+export const OBJETIVOS_POR_SEGMENTO: Record<SegmentoConsorcio, readonly string[]> = {
+  imovel: ["Comprar imóvel", "Construir ou reformar", "Investimento"],
+  veiculo: ["Comprar carro", "Trocar de carro"],
+  pesados: ["Comprar caminhão ou ônibus", "Comprar máquina ou implemento", "Renovar frota"],
+};
+
+// Formulário da landing /consorcio/ (origem lp-consorcio). Sem CPF nem data de
+// nascimento: é um primeiro contato, a administradora pede os documentos depois.
+export const leadConsorcioSchema = z
+  .object({
+    ...camposComuns,
+    segmento: z.enum(SEGMENTOS_CONSORCIO),
+    valorCarta: numeroPositivo.refine((v) => v > 0, "Informe o valor da carta."),
+    prazoMeses: z.number().int().refine((v) => (PRAZOS_CONSORCIO as readonly number[]).includes(v), "Prazo inválido."),
+    objetivo: z.string(),
+    jaPossuiConsorcio: z.boolean(),
+  })
+  .refine((d) => OBJETIVOS_POR_SEGMENTO[d.segmento].includes(d.objetivo), {
+    path: ["objetivo"],
+    message: "Objetivo inválido para o segmento escolhido.",
+  });
+
 export const schemaPorTipo = {
   financiamento: leadFinanciamentoSchema,
   "home-equity": leadHomeEquitySchema,
+  consorcio: leadConsorcioSchema,
   imoveis: leadImovelSchema,
 } as const;
 
 export type LeadTipo = keyof typeof schemaPorTipo;
 export type LeadFinanciamentoInput = z.infer<typeof leadFinanciamentoSchema>;
 export type LeadHomeEquityInput = z.infer<typeof leadHomeEquitySchema>;
+export type LeadConsorcioInput = z.infer<typeof leadConsorcioSchema>;
 export type LeadImovelInput = z.infer<typeof leadImovelSchema>;

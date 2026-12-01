@@ -24,8 +24,17 @@ describe("montarLlmsTxt", () => {
     expect(t).toContain("## Serviços");
     expect(t).toContain(`](${SITE_URL}/financiamento/)`);
     expect(t).toContain(`](${SITE_URL}/home_equity/)`);
+    expect(t).toContain(`](${SITE_URL}/consorcio/)`);
     expect(t).toContain(`](${SITE_URL}/sobre/)`);
     expect(t).toContain("## Opcional");
+  });
+
+  test("a página de consórcio é descrita com os três segmentos", () => {
+    const t = montarLlmsTxt(base);
+    const linha = t.split("\n").find((l) => l.includes("/consorcio/"))!;
+    expect(linha).toMatch(/im[óo]veis/i);
+    expect(linha).toMatch(/autom[óo]veis/i);
+    expect(linha).toMatch(/pesados/i);
   });
 
   test("sem dados, não há seção de artigos nem de imóveis", () => {
