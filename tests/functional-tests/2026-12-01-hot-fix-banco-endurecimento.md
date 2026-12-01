@@ -18,15 +18,12 @@
 
 ## Resumo
 
-Rodada completa (`npm run e2e`, 421 testes). Os números abaixo já incluem o ajuste do check (b) descrito
-adiante (o spec foi corrigido e o check reexecutado em desktop e mobile: passou).
+Rodada completa (`npm run e2e`, 421 testes: 411 passaram, 6 falharam, 4 pularam). Os números abaixo já incluem o ajuste do check (b) descrito
+adiante (o spec foi corrigido e o check reexecutado em desktop e mobile: passou, então 2 das 6 falhas viraram passes). Os specs de admin e do site passaram integralmente; as únicas falhas estão em `banco-endurecimento` (c).
 
 | Projeto | Passou | Falhou | Pulou |
 | --- | ---: | ---: | ---: |
-| setup | 1 | 0 | 0 |
-| desktop (todos os specs) | 213 | 2 | 1 |
-| mobile (site público) | 200 | 2 | 3 |
-| **Total** | **414** | **4** | **4** |
+| **Total (setup + desktop + mobile)** | **413** | **4** | **4** |
 
 As 4 falhas são **todas** o check (c) do spec novo (2 buckets x 2 projetos), vermelho esperado antes do merge.
 Todos os demais specs passaram: admin-acesso, admin-crm, admin-crm-simulacao, admin-editor, admin-listas,
