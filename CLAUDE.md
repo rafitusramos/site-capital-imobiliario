@@ -38,7 +38,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 renderização.
 
 Suíte em Vitest: `npm test` — 1770 passando + 1 *expected fail*, que é intencional
-e deve continuar existindo. Migrations em `supabase/migrations/`; a última é a **040**.
+e deve continuar existindo. Migrations em `supabase/migrations/`; a última é a **041**.
 
 **Migrations são aplicadas pelo workflow `.github/workflows/migrations-supabase.yml`**:
 o merge em `Preview` roda `supabase db push` no job `aplicar` (environment
@@ -497,6 +497,10 @@ Tudo sai de construtores puros em `lib/seo/` (travados em
   via `areaServida`), BreadcrumbList e FAQPage. O FAQ visível e o JSON-LD saem do
   mesmo array em `lib/seo/faqs-landings.ts` — edite lá, nunca no JSX. Fecham com
   o bloco "Leia também" (3 posts mais recentes da categoria).
+- `/consorcio/`: Service (`areaServed` via `areaServida`), BreadcrumbList e FAQPage (`FAQ_CONSORCIO`, mesma fonte do FAQ
+  visível). Landing sem simulador: texto é **rascunho do dono**, sem administradora, percentual, taxa ou prazo de
+  contemplação. Formulário de 3 etapas (`components/consorcio/LeadConsorcioModal.tsx`, origem `lp-consorcio`, RPC
+  `criar_lead_consorcio`, migration 041). "Leia também" só renderiza se houver posts da categoria consórcio.
 - `/sobre/`: BreadcrumbList + ProfilePage (`mainEntity` só referencia `#rafael`). `/blog/`: BreadcrumbList + ItemList (ordem exibida).
   `/imoveis/`: BreadcrumbList + ItemList. Artigo e imóvel: ver seções acima.
 - Sitemap: posts (capa) e imóveis (capa + galerias) levam `images`.

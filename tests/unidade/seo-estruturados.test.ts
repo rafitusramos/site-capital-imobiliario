@@ -10,7 +10,7 @@ import { montarItemList } from "@/lib/seo/lista";
 import { montarBreadcrumb } from "@/lib/seo/breadcrumb";
 import { areaServida } from "@/lib/seo/area";
 import { imagensDoImovel, imagensDoPost } from "@/lib/seo/sitemap-imagens";
-import { FAQ_FINANCIAMENTO, FAQ_HOME_EQUITY } from "@/lib/seo/faqs-landings";
+import { FAQ_CONSORCIO, FAQ_FINANCIAMENTO, FAQ_HOME_EQUITY } from "@/lib/seo/faqs-landings";
 
 describe("WEBSITE_NODE", () => {
   it("declara o site com publisher apontando para #negocio e sem SearchAction", () => {
@@ -44,10 +44,20 @@ describe("montarFaqPage", () => {
   it("as landings têm FAQ preenchido", () => {
     expect(FAQ_FINANCIAMENTO).toHaveLength(9);
     expect(FAQ_HOME_EQUITY).toHaveLength(9);
-    for (const f of [...FAQ_FINANCIAMENTO, ...FAQ_HOME_EQUITY]) {
+    expect(FAQ_CONSORCIO.length).toBeGreaterThanOrEqual(6);
+    expect(FAQ_CONSORCIO.length).toBeLessThanOrEqual(8);
+    for (const f of [...FAQ_FINANCIAMENTO, ...FAQ_HOME_EQUITY, ...FAQ_CONSORCIO]) {
       expect(f.pergunta.trim()).not.toBe("");
       expect(f.resposta).not.toMatch(/\s{2,}|\n/);
     }
+  });
+});
+
+describe("FAQ_CONSORCIO", () => {
+  it("não cita percentual nem promete contemplação ou rapidez", () => {
+    const texto = FAQ_CONSORCIO.map((f) => `${f.pergunta} ${f.resposta}`).join(" ");
+    expect(texto).not.toMatch(/\d\s*%/);
+    expect(texto).not.toMatch(/garantimos|contemplação (é |está )?garantida|rápid[oa]|imediat[oa]/i);
   });
 });
 

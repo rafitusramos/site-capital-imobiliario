@@ -56,6 +56,11 @@ export function montarLlmsTxt({ artigos, imoveis }: DadosLlms): string {
         "/home_equity/",
         "Crédito com garantia de imóvel, com simulador e comparação entre instituições."
       ),
+      item(
+        "Consórcio imobiliário",
+        "/consorcio/",
+        "Como funciona o consórcio imobiliário (carta de crédito, taxa de administração, sorteio e lance) e quando ele faz sentido."
+      ),
     ].join("\n"),
     ["## Sobre", item("Sobre Rafael Teixeira", "/sobre/", "Quem é o corretor e correspondente bancário e como é o atendimento.")].join("\n"),
   ];

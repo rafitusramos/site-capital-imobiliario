@@ -13,7 +13,7 @@ export function SiteNav() {
   const [menuAberto, setMenuAberto] = useState(false);
   const [dropdownAberto, setDropdownAberto] = useState(false);
 
-  const solucoesAtivo = ehAtivo(pathname, "/financiamento") || ehAtivo(pathname, "/home_equity");
+  const solucoesAtivo = ehAtivo(pathname, "/financiamento") || ehAtivo(pathname, "/home_equity") || ehAtivo(pathname, "/consorcio");
 
   useEffect(() => {
     setMenuAberto(false);
@@ -76,6 +76,10 @@ export function SiteNav() {
               <a href="/home_equity/" aria-current={ehAtivo(pathname, "/home_equity") ? "page" : undefined}>
                 Home Equity
                 <small>Crédito com garantia de imóvel</small>
+              </a>
+              <a href="/consorcio/" aria-current={ehAtivo(pathname, "/consorcio") ? "page" : undefined}>
+                Consórcio
+                <small>Compra planejada, sem juros</small>
               </a>
             </div>
           </div>

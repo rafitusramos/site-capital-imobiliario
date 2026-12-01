@@ -63,10 +63,11 @@ export default function HomePage() {
       <section id="solucoes">
         <div className="wrap">
           <div className="eyebrow reveal">Soluções de Crédito</div>
-          <h2 className="reveal d1">Dois caminhos, um método</h2>
+          <h2 className="reveal d1">Três caminhos, um método</h2>
           <p className="intro reveal d1" style={{ maxWidth: "62ch", marginBottom: 28 }}>
-            Comprar um imóvel ou destravar capital de um imóvel que já é seu: cada situação pede
-            uma estrutura diferente — e as duas merecem bancos concorrendo pela sua operação.
+            Comprar um imóvel, destravar capital de um imóvel que já é seu ou se planejar para uma
+            compra futura: cada situação pede uma estrutura diferente, e cada uma recebe a
+            mesma análise criteriosa.
           </p>
           <div className="cards">
             <a className="card reveal" href="/financiamento/" data-produto="financiamento">
@@ -101,23 +102,20 @@ export default function HomePage() {
               </div>
             </a>
 
-            <div className="card breve reveal d2" aria-disabled="true">
+            <a className="card reveal d2" href="/consorcio/" data-produto="consorcio">
               <div className="card-img">
-                <span className="badge-breve">Em breve</span>
                 <span className="rotulo-img">Planejamento de compra</span>
                 <span className="card-seta" aria-hidden="true">→</span>
               </div>
               <div className="card-corpo">
                 <h3>Consórcio Imobiliário</h3>
                 <p>
-                  Aquisição planejada sem juros, com lance estratégico e uso do FGTS. Esta solução
-                  está em estruturação e entra no ar em breve.
+                  Aquisição planejada, sem juros, com taxa de administração e contemplação por
+                  sorteio ou lance. Entenda como funciona e se faz sentido para o seu caso.
                 </p>
-                <span className="card-meta" style={{ color: "#7a807c" }}>
-                  Em estruturação
-                </span>
+                <span className="card-meta">Conhecer o consórcio →</span>
               </div>
-            </div>
+            </a>
           </div>
         </div>
       </section>

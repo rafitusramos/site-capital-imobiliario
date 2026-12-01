@@ -24,6 +24,7 @@ describe("montarLlmsTxt", () => {
     expect(t).toContain("## Serviços");
     expect(t).toContain(`](${SITE_URL}/financiamento/)`);
     expect(t).toContain(`](${SITE_URL}/home_equity/)`);
+    expect(t).toContain(`](${SITE_URL}/consorcio/)`);
     expect(t).toContain(`](${SITE_URL}/sobre/)`);
     expect(t).toContain("## Opcional");
   });

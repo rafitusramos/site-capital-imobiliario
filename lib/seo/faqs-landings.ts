@@ -81,3 +81,40 @@ export const FAQ_HOME_EQUITY: FaqItem[] = [
     "resposta": "Porque comparamos simultaneamente as condições de mais de 30 bancos para o seu perfil. Essa concorrência entre instituições resulta em ofertas melhores do que você conseguiria indo sozinho a um único banco."
   }
 ];
+
+// RASCUNHO do dono: o texto de /consorcio/ será revisado por ele. Nunca citar administradora,
+// percentual, taxa, prazo médio de contemplação nem prometer contemplação ou aprovação.
+export const FAQ_CONSORCIO: FaqItem[] = [
+  {
+    "pergunta": "O que é consórcio imobiliário?",
+    "resposta": "É um grupo de pessoas que se reúnem, sob a gestão de uma administradora, para formar uma poupança coletiva. Todo mês, as parcelas de todos compõem um fundo, e cada mês um ou mais participantes são contemplados com uma carta de crédito para comprar um imóvel. Não é financiamento: não há empréstimo de um banco, e sim a divisão de um fundo entre os participantes do grupo."
+  },
+  {
+    "pergunta": "Consórcio tem juros?",
+    "resposta": "Não. O consórcio não cobra juros. Em vez disso, há uma taxa de administração, que remunera a administradora, e um fundo de reserva, que cobre inadimplências e despesas do grupo. Os percentuais e a forma de cobrança são definidos no contrato de cada administradora e de cada grupo, por isso devem ser lidos antes de assinar."
+  },
+  {
+    "pergunta": "Como funciona a contemplação?",
+    "resposta": "A contemplação acontece por sorteio ou por lance. No sorteio, o participante em dia com as parcelas concorre ao número sorteado. No lance, ele oferece um valor adicional para antecipar a contemplação, e vence a oferta definida pelas regras do grupo. Não é possível garantir quando, nem se, um participante será contemplado: depende do grupo e da assembleia."
+  },
+  {
+    "pergunta": "O que é a carta de crédito e como posso usá-la?",
+    "resposta": "É o valor liberado ao participante contemplado para comprar um imóvel, construir ou reformar, conforme as regras da administradora e do contrato. O imóvel é, em geral, dado como garantia da operação, e a administradora faz a análise de crédito e da documentação antes de liberar o recurso."
+  },
+  {
+    "pergunta": "Posso usar FGTS no consórcio?",
+    "resposta": "Em alguns casos, sim, conforme as regras do fundo e da administradora, e normalmente para o pagamento do lance ou das parcelas de um imóvel residencial que atenda às condições do FGTS. Cada situação precisa ser conferida com a administradora antes de contar com esse recurso."
+  },
+  {
+    "pergunta": "Qual a diferença entre consórcio e financiamento?",
+    "resposta": "No financiamento, o banco libera o crédito após a aprovação e cobra juros pelo prazo. No consórcio, não há juros, mas o crédito só chega com a contemplação, que não tem data garantida. Por isso, o financiamento costuma atender quem precisa do imóvel agora, e o consórcio, quem pode planejar a compra com mais folga. Quem tem pressa nem sempre deve escolher o consórcio."
+  },
+  {
+    "pergunta": "Posso sair do consórcio ou vender minha cota?",
+    "resposta": "É possível desistir ou transferir a cota, mas as regras variam. Quem desiste costuma receber de volta o que pagou ao fundo apenas quando o grupo é encerrado ou o participante é sorteado para devolução, com descontos definidos em contrato. Leia as cláusulas de desistência e de cessão de cota antes de contratar."
+  },
+  {
+    "pergunta": "O consórcio faz sentido para mim?",
+    "resposta": "Depende do seu objetivo, do prazo que você tem e da sua capacidade de pagar a parcela por todo o período. Em uma conversa, analisamos o seu caso e, se for o caso, comparamos o consórcio com outras alternativas. Não há compromisso nem custo para essa conversa."
+  }
+];
