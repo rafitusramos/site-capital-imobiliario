@@ -147,7 +147,7 @@ export const criarLeadConsorcioSchema = leadComumSchema.extend({
   parcelaEstimada: valorMonetarioSchema.optional(),
   objetivo: z.string().trim().min(1).optional(),
   jaPossuiConsorcio: z.boolean().optional(),
-  segmento: z.enum(["imovel", "veiculo", "servicos"]).optional(),
+  segmento: z.enum(["imovel", "veiculo", "pesados", "servicos"]).optional(),
   grupo: z.string().trim().min(1).optional(),
   contemplacao: z.enum(["nao-contemplado", "em-lance", "contemplado"]).optional(),
 });

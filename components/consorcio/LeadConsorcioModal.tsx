@@ -6,16 +6,22 @@ import {
   type LeadFormShellHandle,
   type ValoresFormulario,
 } from "@/components/leads/LeadFormShell";
-import { OBJETIVOS_CONSORCIO } from "@/lib/validations/lead";
+import {
+  OBJETIVOS_POR_SEGMENTO,
+  ROTULOS_SEGMENTO_CONSORCIO,
+  SEGMENTOS_CONSORCIO,
+  type SegmentoConsorcio,
+} from "@/lib/validations/lead";
 import { mascaraMoeda, mascaraTelefone } from "@/lib/mascaras";
 import { digitos, telefoneValido } from "@/lib/financeiro";
 
 // Faixas de prazo oferecidas. O formulário envia o teto da faixa (meses), que é o
 // que a coluna `lead_consorcio.prazo_meses` guarda. Mesmos valores do schema do servidor.
 const FAIXAS_PRAZO = [
+  { valor: "60", rotulo: "Até 60 meses (5 anos)" },
   { valor: "120", rotulo: "Até 120 meses (10 anos)" },
-  { valor: "180", rotulo: "De 121 a 180 meses (15 anos)" },
-  { valor: "240", rotulo: "De 181 a 240 meses (20 anos)" },
+  { valor: "180", rotulo: "Até 180 meses (15 anos)" },
+  { valor: "240", rotulo: "Até 240 meses (20 anos)" },
 ] as const;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -26,6 +32,8 @@ function campoClasse(erros: Set<string>, id: string): string {
 
 function validarCampo(campo: string, valores: ValoresFormulario): boolean {
   switch (campo) {
+    case "c-segmento":
+      return (SEGMENTOS_CONSORCIO as readonly string[]).includes(String(valores.segmento));
     case "c-objetivo":
       return Boolean(valores.objetivo);
     case "c-carta":
@@ -50,6 +58,7 @@ function montarDados(valores: ValoresFormulario) {
     nome: valores.nome,
     email: valores.email,
     telefone: valores.telefone,
+    segmento: valores.segmento,
     objetivo: valores.objetivo,
     valorCarta: digitos(valores.valorCarta),
     prazoMeses: Number(valores.prazoMeses),
@@ -93,9 +102,36 @@ export function LeadConsorcioModal() {
       etapas={[
         {
           nome: "Etapa 1 de 3 · Seu objetivo",
-          camposObrigatorios: ["c-objetivo", "c-carta"],
-          render: ({ valores, setValor, erros }) => (
+          camposObrigatorios: ["c-segmento", "c-objetivo", "c-carta"],
+          render: ({ valores, setValor, erros }) => {
+            const segmento = String(valores.segmento ?? "") as SegmentoConsorcio | "";
+            const objetivos = segmento ? OBJETIVOS_POR_SEGMENTO[segmento] : [];
+            return (
             <>
+              <div className={campoClasse(erros, "c-segmento")} id="c-segmento">
+                <label htmlFor="f-segmento">O que você quer comprar?</label>
+                <select
+                  id="f-segmento"
+                  name="segmento"
+                  value={segmento}
+                  onChange={(e) => {
+                    setValor("segmento", e.target.value);
+                    // O objetivo depende do segmento: trocar o segmento zera a escolha anterior.
+                    setValor("objetivo", "");
+                  }}
+                  required
+                >
+                  <option value="" disabled>
+                    Selecione
+                  </option>
+                  {SEGMENTOS_CONSORCIO.map((s) => (
+                    <option key={s} value={s}>
+                      {ROTULOS_SEGMENTO_CONSORCIO[s]}
+                    </option>
+                  ))}
+                </select>
+                <span className="msg-erro">Selecione o que você quer comprar.</span>
+              </div>
               <div className={campoClasse(erros, "c-objetivo")} id="c-objetivo">
                 <label htmlFor="f-objetivo">Para que você quer a carta de crédito?</label>
                 <select
@@ -103,12 +139,13 @@ export function LeadConsorcioModal() {
                   name="objetivo"
                   value={String(valores.objetivo ?? "")}
                   onChange={(e) => setValor("objetivo", e.target.value)}
+                  disabled={!segmento}
                   required
                 >
                   <option value="" disabled>
-                    Selecione
+                    {segmento ? "Selecione" : "Escolha antes o que quer comprar"}
                   </option>
-                  {OBJETIVOS_CONSORCIO.map((o) => (
+                  {objetivos.map((o) => (
                     <option key={o}>{o}</option>
                   ))}
                 </select>
@@ -129,7 +166,8 @@ export function LeadConsorcioModal() {
                 <span className="msg-erro">Informe o valor da carta desejado.</span>
               </div>
             </>
-          ),
+            );
+          },
         },
         {
           nome: "Etapa 2 de 3 · Prazo e experiência",

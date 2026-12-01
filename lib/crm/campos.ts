@@ -323,7 +323,8 @@ export const CAMPOS_POR_ORIGEM: Record<LeadTipoSlug, CampoCRM[]> = {
       bloco: "lead",
       opcoes: [
         { valor: "imovel", label: "Imóvel" },
-        { valor: "veiculo", label: "Veículo" },
+        { valor: "veiculo", label: "Automóvel" },
+        { valor: "pesados", label: "Veículo pesado" },
         { valor: "servicos", label: "Serviços" },
       ],
     },

@@ -120,18 +120,40 @@ export const leadImovelSchema = z.object({
 });
 
 /** Prazo do consórcio: o formulário oferece faixas e envia o teto de cada uma (meses). */
-export const PRAZOS_CONSORCIO = [120, 180, 240] as const;
-export const OBJETIVOS_CONSORCIO = ["Comprar imóvel", "Construir ou reformar", "Investimento"] as const;
+export const PRAZOS_CONSORCIO = [60, 120, 180, 240] as const;
+
+/** Segmentos da landing /consorcio/. O valor vai para `lead_consorcio.segmento` (texto livre). */
+export const SEGMENTOS_CONSORCIO = ["imovel", "veiculo", "pesados"] as const;
+export type SegmentoConsorcio = (typeof SEGMENTOS_CONSORCIO)[number];
+
+export const ROTULOS_SEGMENTO_CONSORCIO: Record<SegmentoConsorcio, string> = {
+  imovel: "Imóvel",
+  veiculo: "Automóvel",
+  pesados: "Veículo pesado",
+};
+
+/** Objetivos por segmento. O texto legível é o que fica gravado em `objetivo`. */
+export const OBJETIVOS_POR_SEGMENTO: Record<SegmentoConsorcio, readonly string[]> = {
+  imovel: ["Comprar imóvel", "Construir ou reformar", "Investimento"],
+  veiculo: ["Comprar carro", "Trocar de carro"],
+  pesados: ["Comprar caminhão ou ônibus", "Comprar máquina ou implemento", "Renovar frota"],
+};
 
 // Formulário da landing /consorcio/ (origem lp-consorcio). Sem CPF nem data de
 // nascimento: é um primeiro contato, a administradora pede os documentos depois.
-export const leadConsorcioSchema = z.object({
-  ...camposComuns,
-  valorCarta: numeroPositivo.refine((v) => v > 0, "Informe o valor da carta."),
-  prazoMeses: z.number().int().refine((v) => (PRAZOS_CONSORCIO as readonly number[]).includes(v), "Prazo inválido."),
-  objetivo: z.enum(OBJETIVOS_CONSORCIO),
-  jaPossuiConsorcio: z.boolean(),
-});
+export const leadConsorcioSchema = z
+  .object({
+    ...camposComuns,
+    segmento: z.enum(SEGMENTOS_CONSORCIO),
+    valorCarta: numeroPositivo.refine((v) => v > 0, "Informe o valor da carta."),
+    prazoMeses: z.number().int().refine((v) => (PRAZOS_CONSORCIO as readonly number[]).includes(v), "Prazo inválido."),
+    objetivo: z.string(),
+    jaPossuiConsorcio: z.boolean(),
+  })
+  .refine((d) => OBJETIVOS_POR_SEGMENTO[d.segmento].includes(d.objetivo), {
+    path: ["objetivo"],
+    message: "Objetivo inválido para o segmento escolhido.",
+  });
 
 export const schemaPorTipo = {
   financiamento: leadFinanciamentoSchema,

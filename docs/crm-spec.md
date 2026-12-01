@@ -418,7 +418,7 @@ alter table public.lead_home_equity
   add column situacao_imovel text;      -- quitado | financiado | alienado | inventario
 
 alter table public.lead_consorcio
-  add column segmento     text,          -- imovel | veiculo | servicos
+  add column segmento     text,          -- imovel | veiculo (automóvel) | pesados | servicos
   add column grupo        text,
   add column contemplacao text;          -- nao-contemplado | em-lance | contemplado
 

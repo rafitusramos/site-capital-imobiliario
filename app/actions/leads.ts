@@ -122,8 +122,7 @@ function parametrosConsorcio(
     p_prazo_meses: dados.prazoMeses,
     p_objetivo: dados.objetivo,
     p_ja_possui_consorcio: dados.jaPossuiConsorcio,
-    // A landing é só de consórcio imobiliário.
-    p_segmento: "imovel",
+    p_segmento: dados.segmento,
     p_consentimento_lgpd: true,
   };
 }

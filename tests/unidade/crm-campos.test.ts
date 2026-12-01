@@ -22,4 +22,14 @@ describe("invariante bloco/editável de CAMPOS_POR_ORIGEM", () => {
     const semBloco = CAMPOS_POR_ORIGEM.consorcio.filter((campo) => campo.bloco !== "lead");
     expect(semBloco).toEqual([]);
   });
+
+  test("consórcio: segmento oferece imóvel, automóvel, veículo pesado e serviços", () => {
+    const campo = CAMPOS_POR_ORIGEM.consorcio.find((c) => c.chave === "segmento");
+    expect(campo?.opcoes).toEqual([
+      { valor: "imovel", label: "Imóvel" },
+      { valor: "veiculo", label: "Automóvel" },
+      { valor: "pesados", label: "Veículo pesado" },
+      { valor: "servicos", label: "Serviços" },
+    ]);
+  });
 });
