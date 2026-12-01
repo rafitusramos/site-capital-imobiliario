@@ -18,7 +18,7 @@ import { IMAGEM_OG_PADRAO, OG_IMAGEM_PADRAO } from "@/lib/og";
 export const revalidate = 3600;
 
 const TITULO =
-  "Consórcio de imóveis, automóveis e veículos pesados — Rafael Teixeira · Capital Imobiliário";
+  "Consórcio de imóveis, automóveis e pesados em Vinhedo | Rafael Teixeira";
 const DESCRICAO =
   "Entenda como funciona o consórcio de imóveis, automóveis e veículos pesados: carta de crédito, taxa de administração, sorteio e tipos de lance, sem juros. Atendimento em Vinhedo e região. Rafael Teixeira · Capital Imobiliário.";
 
