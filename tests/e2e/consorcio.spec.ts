@@ -19,6 +19,32 @@ test.describe("/consorcio/ — landing", () => {
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /consórcio/i);
   });
 
+  test("título e descrição cobrem imóveis, automóveis e veículos pesados", async ({ page }) => {
+    await new LandingPage(page, CAMINHO).goto();
+    await expect(page).toHaveTitle(/imóveis, automóveis e veículos pesados/);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /veículos pesados/);
+  });
+
+  test('seção "O que dá para comprar" tem os três segmentos', async ({ page }) => {
+    await new LandingPage(page, CAMINHO).goto();
+    const secao = page.locator("section", { has: page.getByRole("heading", { name: "Uma carta de crédito, três tipos de compra" }) });
+    await expect(secao).toBeVisible();
+    for (const nome of ["Imóvel", "Automóvel", "Veículo pesado"]) {
+      await expect(secao.getByRole("heading", { name: nome, level: 3 }), nome).toBeVisible();
+    }
+  });
+
+  test('seção "Tipos de lance" explica lance fixo, livre e fidelidade', async ({ page }) => {
+    await new LandingPage(page, CAMINHO).goto();
+    const secao = page.locator("#tipos-de-lance");
+    await expect(secao).toBeVisible();
+    for (const nome of ["Lance fixo", "Lance livre", "Lance fidelidade"]) {
+      await expect(secao.getByRole("heading", { name: nome, level: 3 }), nome).toBeVisible();
+    }
+    await expect(secao).toContainText("regulamento");
+    await expect(secao).toContainText("lance embutido");
+  });
+
   test("JSON-LD tem Service, BreadcrumbList e FAQPage; FAQ visível = FAQ do JSON-LD", async ({ page }) => {
     const landing = new LandingPage(page, CAMINHO);
     await landing.goto();
@@ -78,14 +104,32 @@ test.describe("/consorcio/ — modal de lead (sem enviar)", () => {
     }).toPass();
 
     // Etapa 1: nenhum campo é preenchido; "Próximo" só exibe os erros.
+    await expect(painel.getByLabel("O que você quer comprar?")).toBeVisible();
     await expect(painel.getByLabel("Para que você quer a carta de crédito?")).toBeVisible();
     await expect(painel.getByLabel("Valor da carta desejado")).toBeVisible();
     await painel.locator(".form-nav .cta").click();
+    await expect(painel.getByText("Selecione o que você quer comprar.")).toBeVisible();
     await expect(painel.getByText("Selecione o objetivo.")).toBeVisible();
     await expect(painel.getByText("Informe o valor da carta desejado.")).toBeVisible();
 
     // O consentimento fica à vista em todas as etapas, com o texto idêntico ao das outras landings.
     await expect(painel.locator(".consentimento")).toContainText(TEXTO_CONSENTIMENTO);
+
+    // Segmento e objetivos: as opções do objetivo mudam com o segmento. Só seleciona, nunca envia.
+    const segmento = painel.getByLabel("O que você quer comprar?");
+    const objetivo = painel.getByLabel("Para que você quer a carta de crédito?");
+    await expect(segmento.locator("option:not([disabled])")).toHaveText(["Imóvel", "Automóvel", "Veículo pesado"]);
+    await expect(objetivo).toBeDisabled();
+    const casos: Array<[string, string[]]> = [
+      ["imovel", ["Comprar imóvel", "Construir ou reformar", "Investimento"]],
+      ["veiculo", ["Comprar carro", "Trocar de carro"]],
+      ["pesados", ["Comprar caminhão ou ônibus", "Comprar máquina ou implemento", "Renovar frota"]],
+    ];
+    for (const [valor, esperado] of casos) {
+      await segmento.selectOption(valor);
+      await expect(objetivo).toBeEnabled();
+      await expect(objetivo.locator("option:not([disabled])"), valor).toHaveText(esperado);
+    }
 
     // Os campos das etapas seguintes existem no DOM (o trilho só os desloca).
     for (const rotulo of ["Prazo de pagamento", "Você já tem um consórcio?", "Nome completo", "Telefone (WhatsApp)", "E-mail"]) {
@@ -100,7 +144,8 @@ test.describe("/consorcio/ — descoberta", () => {
     expect(resposta?.status()).toBe(200);
     const card = page.locator('a.card[href="/consorcio/"]');
     await expect(card).toHaveCount(1);
-    await expect(card).toContainText("Consórcio Imobiliário");
+    await expect(card).toContainText("Consórcio");
+    await expect(card).toContainText("automóvel");
     await expect(page.locator(".badge-breve")).toHaveCount(0);
   });
 
