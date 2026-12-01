@@ -64,3 +64,52 @@ Capturas: `mobile-topo.png`, `mobile-full2.png`, `mobile-nav.png`, `mobile-modal
 ## Veredito
 
 **APROVADO.** 397 testes passaram, 0 falharam, 9 pulos esperados, nos quatro blocos. A landing atende ao pedido em mobile e desktop: sem rolagem horizontal, menu, CTAs, modal e validações de etapa funcionando, JSON-LD completo com FAQ coerente, sitemap, llms.txt e card da home corretos, canonical `/consorcio/`, console limpo. Pendências para depois do merge: aplicar a migration 041 antes de depender do envio do formulário (o envio real não foi testado aqui) e tratar o achado de erros prematuros na etapa 3 como hot-fix do shell compartilhado.
+
+---
+
+## Reteste após ampliação (segmentos e lances)
+
+Commit testado: `19c62c3` (`fix(consorcio): titulo mais curto para nao ser truncado na SERP`), branch `feature/landing-consorcio`, deploy de preview da branch. Escopo novo: seção "O que dá para comprar" (imóvel, automóvel, veículo pesado), seção "Tipos de lance" (`#tipos-de-lance`), FAQ de 9 itens, etapa 1 do formulário com "O que você quer comprar?" e objetivos por segmento, prazos até 60/120/180/240 meses, novo título e card da home "Consórcio".
+
+### Suíte automatizada (somente leitura)
+
+| Bloco | Arquivos | Resultado |
+|---|---|---|
+| 1 | consorcio, landings, seo, robos-ia | 135 passaram, **2 falharam** (1 teste x 2 projetos) |
+| 2 | blog, imóveis, desempenho | 58 passaram, 1 pulo |
+| 3 | legal, redirects, instagram, whatsapp | 169 passaram |
+| 4 | admin-* | 41 passaram, 6 pulos (esperados) |
+
+Total: 403 passaram, 2 falharam, 7 pulos.
+
+### Falhas e triagem
+
+`consorcio.spec.ts:22` "título e descrição cobrem imóveis, automóveis e veículos pesados" (desktop e mobile, reexecutado com `--workers=1`, mesma falha). O spec espera `/imóveis, automóveis e veículos pesados/` no `<title>`, mas o deploy serve **"Consórcio de imóveis, automóveis e pesados em Vinhedo | Rafael Teixeira"**. A description segue contendo "veículos pesados". Causa: o último commit (`19c62c3`) encurtou o título para não truncar na SERP e o spec não foi atualizado. **Não é bug da página; é teste desatualizado.** Correção sugerida (fora do escopo desta rodada, que não altera código): trocar a regex do título para `/imóveis, automóveis e pesados/` (a asserção de description permanece). Produção não serve para comparar, pois ainda não tem a página.
+
+### Verificações manuais (360 px e 1280 px, Chromium)
+
+| Item | Resultado |
+|---|---|
+| Rolagem horizontal | nenhuma (`scrollWidth` = largura da janela nos dois tamanhos); nenhum elemento fora da viewport |
+| Faixa de confiança (chips) | quebra em linhas no mobile, sem estouro; uma linha no desktop |
+| "O que dá para comprar" | três itens (Imóvel, Automóvel, Veículo pesado), em coluna no mobile e em três colunas alinhadas no desktop |
+| "Tipos de lance" | três itens (fixo, livre, fidelidade) + nota final sobre regulamento; legível nos dois tamanhos |
+| Modal, objetivos por segmento | Imóvel: Comprar imóvel / Construir ou reformar / Investimento. Automóvel: Comprar carro / Trocar de carro. Veículo pesado: Comprar caminhão ou ônibus / Comprar máquina ou implemento / Renovar frota |
+| Trocar o segmento limpa o objetivo | sim, nos três segmentos, nos dois tamanhos |
+| Prazo (etapa 2) | Selecione, Até 60 / 120 / 180 / 240 meses (5/10/15/20 anos) |
+| Avança até a etapa 3 | sim; "Enviar solicitação" **não clicado**; nenhuma requisição POST à aplicação |
+| FAQ visível x FAQPage JSON-LD | 9 = 9 |
+| title / description / canonical | title novo acima; description cita imóveis, automóveis, veículos pesados e tipos de lance; canonical `https://rtcapitalimobiliario.com.br/consorcio/` |
+| Console | 0 erros e 0 `pageerror` |
+
+### Achados visuais
+
+Capturas (em `C:\Users\rafae\AppData\Local\Temp\claude\3a6b12145382a3f2\40e2f73d-d0f5-4323-baab-ca07a1dd1ee1\scratchpad\pr118b\`): `mobile-hero.png`, `desktop-hero.png`, `mobile-confianca.png`, `mobile-comprar2.png`, `desktop-comprar2.png`, `mobile-lance2.png`, `desktop-lance2.png`, `mobile-modal1.png` (e `*-modal2/3`, `*-full`). Sem defeito visível: sem sobreposição, texto cortado ou cartões desiguais (as capturas com `-comprar.png`/`-lance.png` sem o "2" mostram a seção ainda no fade do `reveal` e o banner de cookies, artefatos de captura). O cabeçalho fixo aparece sobre o topo da seção em capturas de elemento, também artefato.
+
+### Segurança
+
+Nenhum formulário enviado, nenhuma ação de escrita no admin, nenhum código da aplicação alterado (só este relatório).
+
+### Veredito do reteste
+
+**APROVADO**, com uma pendência de teste: atualizar a regex do título em `tests/e2e/consorcio.spec.ts:24` para o título encurtado (`/imóveis, automóveis e pesados/`) antes do merge, para a suíte ficar verde. Funcionalidade, layout, JSON-LD (FAQ 9 = 9), modal e SEO da ampliação estão corretos.
