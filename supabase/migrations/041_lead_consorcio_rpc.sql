@@ -11,9 +11,10 @@
 --
 -- Função nova (não há versão anterior): sem drop, sem risco de sobrecarga.
 -- Todo parâmetro além dos dados de contato é `default null`, para o servidor
--- poder evoluir sem quebrar a assinatura. security definer com search_path
--- fixo; só a service_role executa (revoke de public/anon/authenticated, como
--- na 033 e na hot-fix 031). Sem begin/commit: a CLI já abre uma transação.
+-- poder evoluir sem quebrar a assinatura. Sem security definer, como as RPCs de
+-- lead da 033: só a service_role executa (revoke de public/anon/authenticated),
+-- então elevar privilégio não acrescentaria nada. search_path fixo. Sem
+-- begin/commit: a CLI já abre uma transação.
 -- =====================================================================
 
 create or replace function public.criar_lead_consorcio(
@@ -33,7 +34,6 @@ create or replace function public.criar_lead_consorcio(
 )
 returns public.leads
 language plpgsql
-security definer
 set search_path = public, pg_temp
 as $$
 declare

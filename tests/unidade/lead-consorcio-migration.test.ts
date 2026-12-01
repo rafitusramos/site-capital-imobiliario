@@ -12,9 +12,11 @@ const sql = readFileSync(
 ).replace(/--.*$/gm, "");
 
 describe("041: criar_lead_consorcio", () => {
-  test("security definer com search_path fixo", () => {
+  // Como as RPCs de lead da 033: roda com o papel de quem chama (só a service_role
+  // pode chamar), então security definer não acrescentaria nada além de risco.
+  test("sem security definer, com search_path fixo", () => {
     expect(sql).toMatch(/create or replace function public\.criar_lead_consorcio\(/);
-    expect(sql).toMatch(/security definer/);
+    expect(sql).not.toMatch(/security definer/);
     expect(sql).toMatch(/set search_path = public, pg_temp/);
   });
 
@@ -23,7 +25,7 @@ describe("041: criar_lead_consorcio", () => {
       /revoke execute on function public\.criar_lead_consorcio\([^)]*\)\s*from public, anon, authenticated;/,
     );
     expect(sql).toMatch(/grant execute on function public\.criar_lead_consorcio\([^)]*\)\s*to service_role;/);
-    expect(sql).not.toMatch(/bto (anon|authenticated|public)b/);
+    expect(sql).not.toMatch(/\bto (anon|authenticated|public)\b/);
   });
 
   test("parâmetros além do contato são default null", () => {
