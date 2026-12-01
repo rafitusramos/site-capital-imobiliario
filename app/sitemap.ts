@@ -19,6 +19,7 @@ const LAST_MODIFIED_FIXAS: Record<string, string> = {
   "/": "2026-07-28",
   "/financiamento/": "2026-07-29",
   "/home_equity/": "2026-07-29",
+  "/consorcio/": "2026-11-30",
   "/sobre/": "2026-07-28",
   "/blog/": "2026-07-28",
   "/imoveis/": "2026-07-28",

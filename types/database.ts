@@ -1503,6 +1503,24 @@ export interface Database {
         };
         Returns: Database["public"]["Tables"]["leads"]["Row"];
       };
+      criar_lead_consorcio: {
+        Args: {
+          p_nome: string;
+          p_email: string;
+          p_telefone: string;
+          p_cpf?: string | null;
+          p_origem?: string | null;
+          p_pagina_url?: string | null;
+          p_utm?: Record<string, unknown> | null;
+          p_valor_carta?: number | null;
+          p_prazo_meses?: number | null;
+          p_objetivo?: string | null;
+          p_ja_possui_consorcio?: boolean | null;
+          p_segmento?: string | null;
+          p_consentimento_lgpd?: boolean;
+        };
+        Returns: Database["public"]["Tables"]["leads"]["Row"];
+      };
       registrar_tentativa_lead: {
         Args: { p_ip: string };
         Returns: boolean;

@@ -41,4 +41,12 @@ describe("camposDoFormulario", () => {
   test("imóveis não lista data de nascimento", () => {
     expect(camposDoFormulario("imoveis", { dataNascimento: "1985-05-15" })).toEqual([]);
   });
+
+  test("consórcio: mostra o segmento por extenso, antes do objetivo", () => {
+    const campos = camposDoFormulario("consorcio", { segmento: "pesados", objetivo: "Renovar frota", valorCarta: 500000 });
+    expect(campos[0]).toEqual({ rotulo: "Segmento", valor: "Veículo pesado" });
+    expect(campos.map((c) => c.rotulo)).toContain("Objetivo");
+    expect(camposDoFormulario("consorcio", { segmento: "veiculo" })[0].valor).toBe("Automóvel");
+    expect(camposDoFormulario("consorcio", { segmento: "imovel" })[0].valor).toBe("Imóvel");
+  });
 });
