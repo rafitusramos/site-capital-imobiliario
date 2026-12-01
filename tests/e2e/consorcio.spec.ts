@@ -19,9 +19,9 @@ test.describe("/consorcio/ — landing", () => {
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /consórcio/i);
   });
 
-  test("título e descrição cobrem imóveis, automóveis e veículos pesados", async ({ page }) => {
+  test("título e descrição cobrem imóveis, automóveis e pesados", async ({ page }) => {
     await new LandingPage(page, CAMINHO).goto();
-    await expect(page).toHaveTitle(/imóveis, automóveis e veículos pesados/);
+    await expect(page).toHaveTitle(/imóveis, automóveis e pesados/);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /veículos pesados/);
   });
 
