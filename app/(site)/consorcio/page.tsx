@@ -131,7 +131,7 @@ export default async function ConsorcioPage() {
         </div>
       </section>
 
-      <section>
+      <section className="escura">
         <div className="wrap">
           <div className="eyebrow reveal">Para quem é</div>
           <h2 className="reveal d1">O consórcio não serve para todo objetivo</h2>
@@ -206,7 +206,7 @@ export default async function ConsorcioPage() {
                 <p>
                   Todo mês há contemplações por sorteio e por lance. Quem está em dia concorre; o
                   lance é um valor a mais, oferecido para antecipar a contemplação, e não garante
-                  que ela aconteça. Os tipos de lance estão explicados logo abaixo.
+                  que ela aconteça. Os tipos de lance estão explicados mais abaixo.
                 </p>
               </div>
               <div className="num-v">03</div>
@@ -224,47 +224,6 @@ export default async function ConsorcioPage() {
               </div>
             </div>
           </div>
-        </div>
-      </section>
-
-      <section id="tipos-de-lance">
-        <div className="wrap">
-          <div className="eyebrow reveal">Tipos de lance</div>
-          <h2 className="reveal d1">Três formas de ofertar um lance</h2>
-          <p className="intro reveal d1" style={{ maxWidth: "62ch", margin: "12px 0 0" }}>
-            O lance é um valor oferecido na assembleia para tentar antecipar a contemplação. Ele
-            não garante que ela aconteça, e cada grupo define quais modalidades existem.
-          </p>
-          <div className="metodo">
-            <div className="item reveal">
-              <h3>Lance fixo</h3>
-              <p>
-                O percentual é definido previamente no regulamento do grupo, e quem oferta paga
-                aquele percentual. Se houver mais ofertantes do que cotas a contemplar, o desempate
-                segue o regulamento, geralmente por sorteio.
-              </p>
-            </div>
-            <div className="item reveal d1">
-              <h3>Lance livre</h3>
-              <p>
-                O consorciado oferta o percentual que quiser. Vencem as maiores ofertas na
-                assembleia, até o número de contemplações disponíveis naquele mês.
-              </p>
-            </div>
-            <div className="item reveal d2">
-              <h3>Lance fidelidade</h3>
-              <p>
-                Modalidade oferecida por algumas administradoras a quem está em dia com as parcelas
-                e, em geral, tem um tempo mínimo no grupo. O percentual e as regras são próprios e
-                constam do regulamento.
-              </p>
-            </div>
-          </div>
-          <p className="intro reveal d2" style={{ maxWidth: "62ch", margin: "24px 0 0" }}>
-            Regras, percentuais, a possibilidade de lance embutido (uso de parte da própria carta)
-            e a forma de pagamento do lance variam por administradora e grupo. Confira tudo no
-            regulamento antes de contratar.
-          </p>
         </div>
       </section>
 
@@ -341,6 +300,47 @@ export default async function ConsorcioPage() {
         </div>
       </section>
 
+      <section id="tipos-de-lance">
+        <div className="wrap">
+          <div className="eyebrow reveal">Tipos de lance</div>
+          <h2 className="reveal d1">Três formas de ofertar um lance</h2>
+          <p className="intro reveal d1" style={{ maxWidth: "62ch", margin: "12px 0 0" }}>
+            O lance é um valor oferecido na assembleia para tentar antecipar a contemplação. Ele
+            não garante que ela aconteça, e cada grupo define quais modalidades existem.
+          </p>
+          <div className="metodo">
+            <div className="item reveal">
+              <h3>Lance fixo</h3>
+              <p>
+                O percentual é definido previamente no regulamento do grupo, e quem oferta paga
+                aquele percentual. Se houver mais ofertantes do que cotas a contemplar, o desempate
+                segue o regulamento, geralmente por sorteio.
+              </p>
+            </div>
+            <div className="item reveal d1">
+              <h3>Lance livre</h3>
+              <p>
+                O consorciado oferta o percentual que quiser. Vencem as maiores ofertas na
+                assembleia, até o número de contemplações disponíveis naquele mês.
+              </p>
+            </div>
+            <div className="item reveal d2">
+              <h3>Lance fidelidade</h3>
+              <p>
+                Modalidade oferecida por algumas administradoras a quem está em dia com as parcelas
+                e, em geral, tem um tempo mínimo no grupo. O percentual e as regras são próprios e
+                constam do regulamento.
+              </p>
+            </div>
+          </div>
+          <p className="intro reveal d2" style={{ maxWidth: "62ch", margin: "24px 0 0" }}>
+            Regras, percentuais, a possibilidade de lance embutido (uso de parte da própria carta)
+            e a forma de pagamento do lance variam por administradora e grupo. Confira tudo no
+            regulamento antes de contratar.
+          </p>
+        </div>
+      </section>
+
       <section className="metodo-dark">
         <div className="wrap">
           <div className="eyebrow reveal">Método</div>
@@ -384,7 +384,7 @@ export default async function ConsorcioPage() {
         </div>
       </section>
 
-      <section id="contato">
+      <section id="contato" className="escura">
         <div className="wrap">
           <h2 className="reveal">Quer entender se o consórcio cabe no seu plano?</h2>
           <p className="intro reveal d1" style={{ maxWidth: "58ch", margin: "12px 0 24px" }}>
