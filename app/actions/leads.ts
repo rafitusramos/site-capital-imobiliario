@@ -8,6 +8,7 @@ import {
   type LeadTipo,
   type LeadFinanciamentoInput,
   type LeadHomeEquityInput,
+  type LeadConsorcioInput,
   type LeadImovelInput,
 } from "@/lib/validations/lead";
 import { after } from "next/server";
@@ -103,6 +104,30 @@ function parametrosHomeEquity(
   };
 }
 
+function parametrosConsorcio(
+  dados: LeadConsorcioInput,
+  origem: string,
+  paginaUrl: string,
+  utm: Record<string, string>,
+) {
+  return {
+    p_nome: dados.nome,
+    p_email: dados.email,
+    p_telefone: dados.telefone,
+    p_cpf: dados.cpf ?? null,
+    p_origem: origem,
+    p_pagina_url: paginaUrl,
+    p_utm: utm,
+    p_valor_carta: dados.valorCarta,
+    p_prazo_meses: dados.prazoMeses,
+    p_objetivo: dados.objetivo,
+    p_ja_possui_consorcio: dados.jaPossuiConsorcio,
+    // A landing é só de consórcio imobiliário.
+    p_segmento: "imovel",
+    p_consentimento_lgpd: true,
+  };
+}
+
 function parametrosImovel(
   dados: LeadImovelInput,
   origem: string,
@@ -131,6 +156,7 @@ function parametrosImovel(
 const ORIGEM_POR_TIPO: Record<LeadTipo, string> = {
   financiamento: "lp-financiamento-sbpe",
   "home-equity": "lp-home-equity",
+  consorcio: "lp-consorcio",
   imoveis: "lp-imovel",
 };
 
@@ -181,6 +207,12 @@ export async function criarLead(input: CriarLeadInput): Promise<CriarLeadResulta
       resultado = await admin.rpc(
         "criar_lead_home_equity",
         parametrosHomeEquity(parsed.data as LeadHomeEquityInput, origem, input.paginaUrl, utm),
+      );
+      break;
+    case "consorcio":
+      resultado = await admin.rpc(
+        "criar_lead_consorcio",
+        parametrosConsorcio(parsed.data as LeadConsorcioInput, origem, input.paginaUrl, utm),
       );
       break;
     case "imoveis":

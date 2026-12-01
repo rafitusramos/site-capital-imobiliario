@@ -46,6 +46,18 @@ function dadosFinanciamento() {
   };
 }
 
+function dadosConsorcio() {
+  return {
+    nome: "Carlos Lima",
+    email: "carlos@example.com",
+    telefone: "(19) 99783-4187",
+    valorCarta: 300000,
+    prazoMeses: 180,
+    objetivo: "Comprar imóvel",
+    jaPossuiConsorcio: false,
+  };
+}
+
 function dadosHomeEquity() {
   return {
     nome: "João Souza",
@@ -208,6 +220,49 @@ describe("criarLead — sucesso por tipo", () => {
     expect(params.p_telefone).toBe("19997834187");
     expect(params.p_cpf).toBeNull();
     expect(params.p_consentimento_lgpd).toBe(true);
+  });
+
+  test("consórcio: chama a RPC certa com origem lp-consorcio e segmento imóvel", async () => {
+    const falso = montarAdmin();
+    mockHeaders();
+    falso.programarRpc("registrar_tentativa_lead", { data: true, error: null });
+    falso.programarRpc("criar_lead_consorcio", {
+      data: { id: "lead-4", protocolo: "CON-0001", nome: "Carlos Lima", telefone: "19997834187" },
+      error: null,
+    });
+
+    const resultado = await criarLead({
+      tipo: "consorcio",
+      dados: dadosConsorcio(),
+      paginaUrl: "/consorcio/",
+      consentimentoLgpd: true,
+    });
+
+    expect(resultado).toEqual({ sucesso: true, protocolo: "CON-0001" });
+    const chamada = falso.chamadasRpc.find((c) => c.nome === "criar_lead_consorcio");
+    expect(chamada).toBeDefined();
+    const params = chamada!.params as Record<string, unknown>;
+    expect(params.p_origem).toBe("lp-consorcio");
+    expect(params.p_telefone).toBe("19997834187");
+    expect(params.p_valor_carta).toBe(300000);
+    expect(params.p_prazo_meses).toBe(180);
+    expect(params.p_objetivo).toBe("Comprar imóvel");
+    expect(params.p_ja_possui_consorcio).toBe(false);
+    expect(params.p_segmento).toBe("imovel");
+    expect(params.p_consentimento_lgpd).toBe(true);
+  });
+
+  test("consórcio: prazo fora das faixas oferecidas é recusado sem chamar a RPC", async () => {
+    const falso = montarAdmin();
+    mockHeaders();
+    const resultado = await criarLead({
+      tipo: "consorcio",
+      dados: { ...dadosConsorcio(), prazoMeses: 999 },
+      paginaUrl: "/consorcio/",
+      consentimentoLgpd: true,
+    });
+    expect(resultado.sucesso).toBe(false);
+    expect(falso.chamadasRpc.some((c) => c.nome === "criar_lead_consorcio")).toBe(false);
   });
 
   test("imóvel: chama a RPC certa com origem e telefone normalizados", async () => {

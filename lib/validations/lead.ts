@@ -3,9 +3,8 @@ import { cpfValido, telefoneValido } from "@/lib/financeiro";
 import { isoDataNascimentoValida } from "@/lib/data-nascimento";
 
 /**
- * Schemas Zod para os leads capturados hoje pelo site (financiamento,
- * home-equity, imóveis — consórcio fica de fora, é o único tipo inativo
- * em lead_tipos). Cada schema normaliza (remove máscara) e valida no
+ * Schemas Zod para os leads capturados pelo site (financiamento, home-equity,
+ * consórcio, imóveis). Cada schema normaliza (remove máscara) e valida no
  * servidor, independente do que o cliente mandou — não confia na
  * formatação do input.
  */
@@ -120,13 +119,29 @@ export const leadImovelSchema = z.object({
   observacoes: z.string().optional(),
 });
 
+/** Prazo do consórcio: o formulário oferece faixas e envia o teto de cada uma (meses). */
+export const PRAZOS_CONSORCIO = [120, 180, 240] as const;
+export const OBJETIVOS_CONSORCIO = ["Comprar imóvel", "Construir ou reformar", "Investimento"] as const;
+
+// Formulário da landing /consorcio/ (origem lp-consorcio). Sem CPF nem data de
+// nascimento: é um primeiro contato, a administradora pede os documentos depois.
+export const leadConsorcioSchema = z.object({
+  ...camposComuns,
+  valorCarta: numeroPositivo.refine((v) => v > 0, "Informe o valor da carta."),
+  prazoMeses: z.number().int().refine((v) => (PRAZOS_CONSORCIO as readonly number[]).includes(v), "Prazo inválido."),
+  objetivo: z.enum(OBJETIVOS_CONSORCIO),
+  jaPossuiConsorcio: z.boolean(),
+});
+
 export const schemaPorTipo = {
   financiamento: leadFinanciamentoSchema,
   "home-equity": leadHomeEquitySchema,
+  consorcio: leadConsorcioSchema,
   imoveis: leadImovelSchema,
 } as const;
 
 export type LeadTipo = keyof typeof schemaPorTipo;
 export type LeadFinanciamentoInput = z.infer<typeof leadFinanciamentoSchema>;
 export type LeadHomeEquityInput = z.infer<typeof leadHomeEquitySchema>;
+export type LeadConsorcioInput = z.infer<typeof leadConsorcioSchema>;
 export type LeadImovelInput = z.infer<typeof leadImovelSchema>;

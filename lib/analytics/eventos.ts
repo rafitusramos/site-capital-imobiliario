@@ -7,7 +7,7 @@
  */
 
 export type EventoAnalytics =
-  | { nome: "lead_enviado"; tipo: "financiamento" | "home-equity" | "imoveis" }
+  | { nome: "lead_enviado"; tipo: "financiamento" | "home-equity" | "consorcio" | "imoveis" }
   | { nome: "formulario_iniciado"; tipo: string }
   | { nome: "simulador_usado"; pagina: "financiamento" | "home-equity" }
   | { nome: "whatsapp_clicado"; contexto: string };

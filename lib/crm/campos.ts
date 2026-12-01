@@ -303,11 +303,12 @@ export const CAMPOS_POR_ORIGEM: Record<LeadTipoSlug, CampoCRM[]> = {
     { chave: "tipo_imovel", label: "Tipo de imóvel", tipo: "texto", fonte: "coluna", bloco: "lead" },
   ],
 
-  // Sem RPC de captação (não há formulário de consórcio no site — decisão
-  // travada #2): todo lead nasce de criação manual, então nada é
-  // somenteLeitura aqui. Sem formulário do site, não existe nada "vindo da
-  // origem" para o painel da direita mostrar — por isso TODOS os campos vão
-  // para o bloco "lead" (item 10 dos ajustes de CRM).
+  // O formulário de /consorcio/ existe (origem `lp-consorcio`, RPC `criar_lead_consorcio`,
+  // migration 041) e grava valor da carta, prazo, objetivo, "já possui consórcio" e o
+  // segmento. Mesmo assim TODOS os campos ficam no bloco editável "lead", sem
+  // `somenteLeitura`: o texto da landing é rascunho, o dono corrige os dados com o cliente
+  // ao conversar, e a criação manual (amigos e clientes de indicação) continua existindo.
+  // Por isso nada vai para o painel "Origem", que é só leitura (item 10 dos ajustes de CRM).
   consorcio: [
     { chave: "valor_carta", label: "Valor da carta", tipo: "moeda", fonte: "coluna", bloco: "lead" },
     { chave: "prazo_meses", label: "Prazo (meses)", tipo: "numero", fonte: "coluna", bloco: "lead" },

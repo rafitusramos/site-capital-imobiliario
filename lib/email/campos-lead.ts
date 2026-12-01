@@ -32,6 +32,12 @@ const CAMPOS: Record<string, Array<[chave: string, rotulo: string, formato: Form
     ["renda", "Renda", "moeda"],
     ["prazoMeses", "Prazo (meses)", "numero"],
   ],
+  consorcio: [
+    ["objetivo", "Objetivo", "texto"],
+    ["valorCarta", "Valor da carta desejada", "moeda"],
+    ["prazoMeses", "Prazo (até, em meses)", "numero"],
+    ["jaPossuiConsorcio", "Já possui consórcio", "booleano"],
+  ],
   imoveis: [
     ["formaPagamento", "Forma de pagamento", "texto"],
     ["prazoCompra", "Prazo para comprar", "texto"],
