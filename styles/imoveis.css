@@ -106,7 +106,7 @@
 .im-fatos .im-fato svg{width:16px;height:16px;color:var(--jade);flex:none;}
 
 .im-preco{margin-top:auto;padding-top:10px;font-family:var(--sans);font-weight:600;font-size:15px;color:var(--abissal);}
-.im-preco small{display:block;font-family:var(--mono);font-weight:400;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#8a908b;}
+.im-preco small{display:block;font-family:var(--mono);font-weight:400;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#5f6661;}
 
 .im-vazio{text-align:center;color:#7a807c;font-family:var(--mono);font-size:13px;padding:56px 0;}
 
@@ -440,7 +440,7 @@
   box-shadow:0 -8px 24px -16px rgba(10,36,28,.3);
 }
 .im-barra-cta .preco{flex:1;min-width:0;}
-.im-barra-cta .preco small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#8a908b;}
+.im-barra-cta .preco small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#5f6661;}
 .im-barra-cta .preco strong{display:block;font-family:var(--sans);font-weight:700;font-size:15px;color:var(--abissal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .im-barra-cta .cta{margin:0;flex:none;padding:14px 22px;}
 @media(min-width:900px){.im-barra-cta{display:none;}}

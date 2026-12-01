@@ -1,5 +1,5 @@
 -- =====================================================================
--- 040_banco_endurecimento.sql
+-- 042_banco_endurecimento.sql
 -- Endurecimento do banco apontado pelo advisor de segurança do Supabase
 -- (conferido em produção em 2026-11-28). Nada aqui muda comportamento do site:
 -- o formulário público grava com a service role, as páginas públicas só LEEM

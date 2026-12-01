@@ -38,7 +38,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 renderização.
 
 Suíte em Vitest: `npm test` — 1770 passando + 1 *expected fail*, que é intencional
-e deve continuar existindo. Migrations em `supabase/migrations/`; a última é a **040**.
+e deve continuar existindo. Migrations em `supabase/migrations/`; a última é a **042**.
 
 **Migrations são aplicadas pelo workflow `.github/workflows/migrations-supabase.yml`**:
 o merge em `Preview` roda `supabase db push` no job `aplicar` (environment
@@ -324,7 +324,13 @@ para fazer numa imagem servida em página pública.
 - **Fotos servidas por `next/image`** (`components/imoveis/ImagemImovel.tsx`), só as
   do bucket público `imovel-images`: `images.remotePatterns` em `next.config.ts` (host
   derivado de `NEXT_PUBLIC_SUPABASE_URL`) e predicado `ehImagemOtimizavel`
-  (`lib/imoveis/imagem-otimizada.ts`); URL fora do bucket vai `unoptimized`. A lista
+  (`lib/imoveis/imagem-otimizada.ts`); URL fora do bucket vai `unoptimized`.
+  **As capas do blog (bucket público `blog-images`) também passam pelo otimizador**
+  (`PostCard`/`PostCardDestaque` e a capa do artigo, que segue `priority`), com o
+  predicado `ehCapaDeBlogOtimizavel` e `sizes` em `SIZES_CARD_BLOG`/`SIZES_DESTAQUE_BLOG`/
+  `SIZES_CAPA_ARTIGO`; a foto local do Rafael (`/images/rafael-teixeira.jpg`) em home e
+  `/sobre/` também usa `next/image`. Capa nova do blog tem nome UUID (`upsert: false`),
+  então o cache de 1 ano é seguro; não regrave um arquivo existente no mesmo nome. A lista
   `deviceSizes`/`imageSizes` é curta de propósito: cada largura x formato é uma
   transformação e o Hobby tem cota mensal; não acrescente tamanho sem motivo. Os
   `sizes` espelham o CSS (a foto ativa do carrossel é escalada 1.5x). og:image,
@@ -491,6 +497,10 @@ Tudo sai de construtores puros em `lib/seo/` (travados em
   via `areaServida`), BreadcrumbList e FAQPage. O FAQ visível e o JSON-LD saem do
   mesmo array em `lib/seo/faqs-landings.ts` — edite lá, nunca no JSX. Fecham com
   o bloco "Leia também" (3 posts mais recentes da categoria).
+- `/consorcio/`: Service (`areaServed` via `areaServida`), BreadcrumbList e FAQPage (`FAQ_CONSORCIO`, mesma fonte do FAQ
+  visível). Landing sem simulador: texto é **rascunho do dono**, sem administradora, percentual, taxa ou prazo de
+  contemplação. Formulário de 3 etapas (`components/consorcio/LeadConsorcioModal.tsx`, origem `lp-consorcio`, RPC
+  `criar_lead_consorcio`, migration 041). "Leia também" só renderiza se houver posts da categoria consórcio.
 - `/sobre/`: BreadcrumbList + ProfilePage (`mainEntity` só referencia `#rafael`). `/blog/`: BreadcrumbList + ItemList (ordem exibida).
   `/imoveis/`: BreadcrumbList + ItemList. Artigo e imóvel: ver seções acima.
 - Sitemap: posts (capa) e imóveis (capa + galerias) levam `images`.
@@ -667,11 +677,11 @@ Financiamento, Home Equity, Consórcio, Imóveis.
      importada dali. A regra `@next/next/no-html-link-for-pages` está
      desligada no `eslint.config.mjs` por causa disso; para religar, primeiro
      dispare `page_view` a cada mudança de rota em `lib/analytics/eventos.ts`.
-- **Endurecimento do banco (migration 040).** Função em `public` sempre com
+- **Endurecimento do banco (migration 042).** Função em `public` sempre com
   `set search_path = public, pg_temp`. RPC nova do admin precisa de `grant execute
   ... to authenticated` explícito e `revoke execute ... from public, anon` na
   própria migration (o padrão global de PUBLIC não se remove por schema; os
-  privilégios padrão da 040 só fecham `anon` e tabelas novas). `anon` só tem
+  privilégios padrão da 042 só fecham `anon` e tabelas novas). `anon` só tem
   SELECT nas tabelas de conteúdo (nunca devolva escrita/TRUNCATE). Os buckets
   públicos `blog-images` e `imovel-images` **não têm** policy de SELECT público:
   a URL pública continua servindo, mas listar/baixar via API é só admin.

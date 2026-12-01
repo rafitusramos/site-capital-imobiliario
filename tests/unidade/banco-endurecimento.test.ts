@@ -3,12 +3,12 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 
 /**
- * Trava da 040: endurecimento do banco (search_path fixo, EXECUTE fechado,
+ * Trava da 042: endurecimento do banco (search_path fixo, EXECUTE fechado,
  * privilégios de tabela mínimos, storage sem listagem pública, expurgo do rate
  * limit). Lê o .sql: o que importa é o texto que o `supabase db push` vai rodar.
  */
 const PASTA = join(process.cwd(), "supabase", "migrations");
-const bruto = readFileSync(join(PASTA, "040_banco_endurecimento.sql"), "utf8");
+const bruto = readFileSync(join(PASTA, "042_banco_endurecimento.sql"), "utf8");
 const sql = bruto.replace(/--.*$/gm, "");
 
 /** Comando `alter function public.<nome>(...) ... ;` */
@@ -18,7 +18,7 @@ function alterFunction(nome: string): string {
   return m![0];
 }
 
-describe("040: search_path fixo nas funções", () => {
+describe("042: search_path fixo nas funções", () => {
   const FUNCOES = [
     "criar_lead_financiamento",
     "criar_lead_home_equity",
@@ -32,7 +32,7 @@ describe("040: search_path fixo nas funções", () => {
   });
 });
 
-describe("040: EXECUTE de funções", () => {
+describe("042: EXECUTE de funções", () => {
   function revoke(nome: string): string {
     const m = sql.match(new RegExp(String.raw`revoke execute on function public\.${nome}\([^)]*\)[^;]*;`, "i"));
     expect(m, `revoke de ${nome} ausente`).not.toBeNull();
@@ -73,7 +73,7 @@ describe("040: EXECUTE de funções", () => {
   });
 });
 
-describe("040: privilégios de tabela", () => {
+describe("042: privilégios de tabela", () => {
   test("nunca revoga SELECT de anon (as páginas públicas leem com anon)", () => {
     const revokes = sql.match(/revoke[^;]*;/gi) ?? [];
     for (const r of revokes) {
@@ -116,7 +116,7 @@ describe("040: privilégios de tabela", () => {
   });
 });
 
-describe("040: privilégios padrão (fail-closed para objetos novos)", () => {
+describe("042: privilégios padrão (fail-closed para objetos novos)", () => {
   test("tabelas novas: anon sem escrita; authenticated sem truncate/references/trigger", () => {
     expect(sql).toMatch(
       /alter default privileges for role postgres in schema public\s+revoke insert, update, delete, truncate, references, trigger on tables from anon/i,
@@ -132,7 +132,7 @@ describe("040: privilégios padrão (fail-closed para objetos novos)", () => {
   });
 });
 
-describe("040: storage sem listagem pública", () => {
+describe("042: storage sem listagem pública", () => {
   test.each(["blog_images_public_read", "imovel_images_public_read"])("dropa a policy ampla %s", (nome) => {
     expect(sql).toMatch(new RegExp(String.raw`drop policy if exists "${nome}" on storage\.objects`, "i"));
   });
@@ -150,7 +150,7 @@ describe("040: storage sem listagem pública", () => {
   });
 });
 
-describe("040: expurgo do rate limit e índices", () => {
+describe("042: expurgo do rate limit e índices", () => {
   test("job pg_cron leads-limpar-rate-limit, idempotente", () => {
     expect(sql).toMatch(/cron\.unschedule\('leads-limpar-rate-limit'\)/);
     const m = sql.match(/cron\.schedule\(\s*'leads-limpar-rate-limit'[\s\S]*?\);/);
@@ -164,7 +164,7 @@ describe("040: expurgo do rate limit e índices", () => {
   });
 });
 
-describe("040: higiene do arquivo", () => {
+describe("042: higiene do arquivo", () => {
   test("sem begin/commit (a CLI já abre a transação)", () => {
     expect(sql).not.toMatch(/\bbegin\s*;/i);
     expect(sql).not.toMatch(/\bcommit\s*;/i);

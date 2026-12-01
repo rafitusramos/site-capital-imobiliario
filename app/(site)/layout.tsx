@@ -62,13 +62,14 @@ export default function RootLayout({
             <a
               className="marca marca-footer"
               href="#topo"
-              aria-label="Rafael Teixeira, Capital Imobiliário — topo"
+              aria-label="RT Rafael Teixeira Capital Imobiliário, topo"
             >
               <span className="selo" aria-hidden="true">
                 RT
-              </span>
+              </span>{" "}
+              {/* {" "} separa as palavras do nome acessível; ver SiteNav. */}
               <span className="nome">
-                Rafael Teixeira
+                Rafael Teixeira{" "}
                 <small>Capital Imobiliário</small>
               </span>
             </a>

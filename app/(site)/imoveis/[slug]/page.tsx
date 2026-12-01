@@ -499,6 +499,9 @@ export default async function PaginaImovel({ params }: PaginaImovelProps) {
               fill
               sizes="100vw"
               priority
+              // `priority` sozinho emite o <link rel="preload"> SEM fetchpriority
+              // (Next 15.5); o Lighthouse (lcp-discovery) cobra o atributo.
+              fetchPriority="high"
               unoptimized={!ehImagemOtimizavel(capa)}
             />
           ) : null}

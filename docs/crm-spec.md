@@ -43,8 +43,10 @@ Já verificado no código e no banco de produção:
 
 1. **Etapas exatamente como na spec.** Financiamento e Home Equity colapsam
    "Análise de Crédito" + "Crédito Aprovado" numa única "Pré-Aprovação".
-2. **Criação manual de lead no CRM.** Sem isso a aba Consórcio nasce vazia
-   permanentemente (não há formulário de consórcio no site).
+2. **Criação manual de lead no CRM.** Foi o que fez a aba Consórcio existir sem
+   formulário no site. Hoje o formulário de `/consorcio/` também existe (origem
+   `lp-consorcio`, migration 041), mas a criação manual continua: o dono vende
+   consórcio também por indicação e conversa direta, e os campos ficam editáveis.
 3. **A lixeira arquiva.** Exclusão definitiva é uma ação separada, numa tela de
    arquivados.
 4. **RLS por papel.** `admin` vê tudo; `corretor` vê os seus e os não atribuídos.
@@ -416,7 +418,7 @@ alter table public.lead_home_equity
   add column situacao_imovel text;      -- quitado | financiado | alienado | inventario
 
 alter table public.lead_consorcio
-  add column segmento     text,          -- imovel | veiculo | servicos
+  add column segmento     text,          -- imovel | veiculo (automóvel) | pesados | servicos
   add column grupo        text,
   add column contemplacao text;          -- nao-contemplado | em-lance | contemplado
 

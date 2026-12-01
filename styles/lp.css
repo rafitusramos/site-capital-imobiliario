@@ -153,7 +153,7 @@
     .tabela tr.destaque td:first-child{position:relative;padding-left:28px;}
     .tabela tr.destaque td:first-child::before{content:"";position:absolute;left:16px;top:19px;width:8px;height:8px;background:var(--jade);}
   }
-  .disclaimer{font-family:var(--mono);font-size:11px;color:var(--areia);margin-top:var(--s4);line-height:1.7;}
+  .disclaimer{font-family:var(--mono);font-size:11px;color:rgba(252,250,244,.88);margin-top:var(--s4);line-height:1.7;}
 
   .metodo{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--s3);margin-top:var(--s5);}
   .metodo .item{border-top:2px solid var(--bronze);padding-top:var(--s3);}
@@ -165,6 +165,13 @@
   .metodo-dark h2{color:var(--branco);}
   .metodo-dark .metodo h3{color:var(--branco);}
   .metodo-dark .metodo p{color:rgba(252,250,244,.82);}
+  /* Seção escura genérica, para manter a alternância claro/escuro quando a seção
+     não é uma das que já têm versão escura (compare, metodo-dark, stats, faq-dark).
+     Cards brancos (.qual .col) seguem brancos por cima do fundo. */
+  .escura{background:rgba(10,36,28,.70);color:var(--branco);}
+  .escura .eyebrow{color:var(--areia);}
+  .escura h2{color:var(--branco);}
+  .escura .intro{color:rgba(252,250,244,.82);}
 
   details{background:var(--branco);border:1px solid rgba(10,36,28,.10);margin-bottom:10px;border-radius:4px;box-shadow:0 6px 18px -10px rgba(10,36,28,.14);overflow:hidden;}
   summary{cursor:pointer;padding:18px 22px;min-height:48px;font-family:var(--sans);font-weight:600;font-size:15px;color:var(--abissal);list-style:none;display:flex;justify-content:space-between;align-items:center;gap:14px;}
@@ -238,9 +245,9 @@
 
   /* ===== BARRA DE INSTITUIÇÕES ===== */
   .trust{background:var(--marfim);border-bottom:1px solid rgba(10,36,28,.1);padding:26px 0;}
-  .trust .rotulo{font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#8a908b;text-align:center;margin-bottom:18px;}
+  .trust .rotulo{font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#5f6661;text-align:center;margin-bottom:18px;}
   .trust .marcas{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px 36px;}
-  .trust .marcas span{font-family:var(--display);font-size:clamp(15px,2.4vw,20px);color:var(--abissal);opacity:.62;letter-spacing:.01em;}
+  .trust .marcas span{font-family:var(--display);font-size:clamp(15px,2.4vw,20px);color:var(--abissal);opacity:.72;letter-spacing:.01em;}
   @media(max-width:600px){.trust .marcas{gap:12px 22px;} .trust .marcas span{font-size:15px;}}
 
   /* ===== FAIXA DE NÚMEROS (elevada) ===== */

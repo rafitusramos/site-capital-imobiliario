@@ -153,6 +153,10 @@ describe("criarLeadConsorcioSchema", () => {
     expect(parsed.success).toBe(true);
   });
 
+  test("segmento pesados é aceito", () => {
+    expect(criarLeadConsorcioSchema.safeParse({ ...baseComum(), segmento: "pesados" }).success).toBe(true);
+  });
+
   test("segmento fora do enum reprova", () => {
     expect(criarLeadConsorcioSchema.safeParse({ ...baseComum(), segmento: "eletronico" }).success).toBe(false);
   });
