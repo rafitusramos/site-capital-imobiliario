@@ -579,9 +579,12 @@ Libre Caslon Text (`--texto`), Archivo (`--sans`), IBM Plex Mono (`--mono`).
 O admin carrega ainda Geologica (`--geologica`), usada só na soma de valores do
 cabeçalho das colunas do CRM.
 Fontes hospedadas em `app/fonts/` via `next/font/local` (woff2 latin em `app/fonts/arquivos/`); os 3 root layouts importam de lá.
-Cores: `--jade`, `--bronze`, `--abissal`, `--marfim`, `--areia`, `--tinta`,
+Cores: `--jade`, `--bronze`, `--ouro`, `--abissal`, `--marfim`, `--areia`, `--tinta`,
 `--branco`, `--erro`, `--aviso` (`#b8860b`, amarelo-ouro só do admin: contorno de
 lembrete vencendo; ≥3:1 sobre branco como elemento não textual, **nunca em texto**).
+`--ouro` (`#B8904A`): cor exclusiva do botão principal (`.cta`) no site, texto sempre
+em `--abissal` (branco reprova contraste); hover clareia para `--ouro-hover`
+(`#C49A55`); o banner de consentimento mantém o jade.
 
 ## Categorias do blog
 Financiamento, Home Equity, Consórcio, Imóveis.
