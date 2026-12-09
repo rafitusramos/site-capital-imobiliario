@@ -104,6 +104,7 @@ export default function HomePage() {
 
             <a className="card reveal d2" href="/consorcio/" data-produto="consorcio">
               <div className="card-img">
+                <img src="/images/card-consorcio.jpg" alt="" />
                 <span className="rotulo-img">Planejamento de compra</span>
                 <span className="card-seta" aria-hidden="true">→</span>
               </div>
@@ -158,10 +159,10 @@ export default function HomePage() {
           <div className="quem reveal d1">
             <div className="foto">
               <Image
-                src="/images/rafael-teixeira.jpg"
+                src="/images/rafael-teixeira-2026.jpg"
                 alt="Rafael Teixeira, corretor de imóveis e correspondente bancário"
-                width={1122}
-                height={1402}
+                width={896}
+                height={1200}
                 sizes="150px"
               />
             </div>
