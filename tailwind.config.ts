@@ -9,6 +9,7 @@ const config: Config = {
       colors: {
         jade: "var(--jade)",
         bronze: "var(--bronze)",
+        ouro: "var(--ouro)",
         abissal: "var(--abissal)",
         marfim: "var(--marfim)",
         areia: "var(--areia)",
