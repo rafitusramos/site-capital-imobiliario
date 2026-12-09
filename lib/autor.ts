@@ -12,10 +12,10 @@ export const AUTOR = {
   // Só o registro: o resumo logo abaixo já diz "Corretor de imóveis (CRECI-SP)
   // e correspondente bancário"; repetir a frase na linha de cima seria eco.
   funcao: "CRECI-SP 283020-F",
-  foto: "/images/rafael-teixeira.jpg",
-  // Retrato 1122x1402: proporção usada para reservar a caixa e evitar CLS.
-  fotoLargura: 1122,
-  fotoAltura: 1402,
+  foto: "/images/rafael-teixeira-2026.jpg",
+  // Retrato 896x1200: proporção usada para reservar a caixa e evitar CLS.
+  fotoLargura: 896,
+  fotoAltura: 1200,
   url: "/sobre/",
 } as const;
 

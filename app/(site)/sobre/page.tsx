@@ -59,10 +59,10 @@ export default function SobrePage() {
             <div className="foto-rafael">
               <span className="fallback" aria-hidden="true">RT</span>
               <Image
-                src="/images/rafael-teixeira.jpg"
+                src="/images/rafael-teixeira-2026.jpg"
                 alt="Rafael Teixeira, corretor de imóveis e correspondente bancário"
-                width={1122}
-                height={1402}
+                width={896}
+                height={1200}
                 sizes="320px"
               />
             </div>
