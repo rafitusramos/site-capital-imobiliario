@@ -722,6 +722,24 @@ Financiamento, Home Equity, Consórcio, Imóveis.
 - A tabela `supabase_migrations.schema_migrations` tinha versões por timestamp (apply
   via MCP) e não listava as migrations aplicadas à mão; a `018b` existia só em
   produção (hoje `0181_*`). Versão ausente ali = `db push` reexecuta o arquivo.
+- **Cabeçalhos HTTP e CSP.** Os cabeçalhos de segurança (nosniff, Referrer-Policy,
+  Permissions-Policy, `X-Frame-Options: DENY`, HSTS com `includeSubDomains` e sem `preload`) e
+  `poweredByHeader: false` vivem em `next.config.ts` (`headers()`, travado em
+  `tests/unidade/next-config-headers.test.ts`). A CSP é montada em `lib/seguranca/csp.ts` e hoje
+  sai como **`Content-Security-Policy-Report-Only`**: para ativar, depois de preview e produção
+  sem violações no console, troque `NOME_CABECALHO_CSP` para `Content-Security-Policy`. Toda
+  origem nova de terceiros (tag, embed, CDN) entra **nesse arquivo**. `'unsafe-inline'` em
+  `script-src` é deliberado (nonce tornaria toda página dinâmica e mataria ISR/estáticas). Não há
+  `report-uri`: não existe rota de relatório.
+- **JSON-LD sempre por `jsonLdSeguro`** (`lib/seo/json-ld-seguro.ts`), nunca `JSON.stringify` cru em
+  `dangerouslySetInnerHTML`: título/FAQ do banco com `</script>` fecharia a tag. Travado por
+  varredura de código em `tests/unidade/json-ld-seguro.test.ts`; script JSON-LD novo entra na lista.
+- **Envelope do lead público** (`lib/validations/lead-envelope.ts`, usado por `criarLead`): `tipo`
+  desconhecido vira erro amigável (nunca 500); `paginaUrl` só é gravada como caminho+query de URL do
+  próprio site (produção, `*.vercel.app`, localhost), até 500 caracteres, senão vazia; `utm` só
+  mantém as chaves que `lib/utm.ts` captura, com texto de até 200 caracteres. Todo schema de
+  `lib/validations/lead.ts` tem `.max()`: o `bodySizeLimit` de 5mb é do upload do admin, o limite
+  real da action anônima é o schema.
 - **Policy nova de CRM** usa `to authenticated` **e** `public.eh_membro_crm()` (migration 039); `auth.role() = 'authenticated'` deixa entrar conta sem perfil.
 - `eslint .` tem de sair com zero erro e zero aviso — é assim que a suíte está
   hoje. Regra desligada exige comentário com o motivo e a condição de voltar,
