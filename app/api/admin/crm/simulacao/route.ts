@@ -34,7 +34,25 @@ const pdfResposta = (pdf: Uint8Array, nomeArquivo: string) =>
     headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${nomeArquivo}"`, ...SEM_CACHE },
   });
 
+/**
+ * Defesa em profundidade contra CSRF: a sessão é cookie, então um site de terceiros poderia
+ * disparar este POST com o navegador do admin logado. Navegador sempre manda `Origin` em POST
+ * cross-origin; presente e diferente da própria origem = recusa. Ausente (cliente que não é
+ * navegador, ex.: teste) segue para a checagem de sessão normal.
+ */
+function origemDeOutroSite(req: Request): boolean {
+  const origem = req.headers.get("origin");
+  if (!origem) return false;
+  try {
+    return new URL(origem).origin !== new URL(req.url).origin;
+  } catch {
+    return true;
+  }
+}
+
 export async function POST(req: Request) {
+  if (origemDeOutroSite(req)) return erro("Origem não permitida.", 403);
+
   const { supabase, user, erro: erroAcesso } = await exigirMembroCRM();
   if (!user) return erro(ERRO_SESSAO_EXPIRADA, 401);
   if (erroAcesso) return erro(erroAcesso, erroAcesso === ERRO_SEM_ACESSO_CRM ? 403 : 500);
@@ -42,7 +60,7 @@ export async function POST(req: Request) {
   const declarado = Number(req.headers.get("content-length") ?? 0);
   if (declarado > LIMITE_CORPO_BYTES) return erro("Dados grandes demais.", 413);
   const texto = await req.text();
-  if (texto.length > LIMITE_CORPO_BYTES) return erro("Dados grandes demais.", 413);
+  if (Buffer.byteLength(texto, "utf8") > LIMITE_CORPO_BYTES) return erro("Dados grandes demais.", 413);
 
   let json: unknown;
   try {

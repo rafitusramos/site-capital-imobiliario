@@ -653,3 +653,109 @@ describe("criarLead — data de nascimento e migration 033", () => {
     expect("p_data_nascimento" in (chamada.params as object)).toBe(false);
   });
 });
+
+describe("criarLead — envelope (tipo, paginaUrl, utm)", () => {
+  test("tipo desconhecido devolve erro amigável, sem exceção e sem nenhuma RPC", async () => {
+    const falso = montarAdmin();
+    mockHeaders();
+
+    const resultado = await criarLead({
+      tipo: "inexistente" as never,
+      dados: dadosFinanciamento(),
+      paginaUrl: "/financiamento",
+      consentimentoLgpd: true,
+    });
+
+    expect(resultado).toEqual({ sucesso: false, erro: "Dados inválidos. Revise o formulário." });
+    expect(falso.chamadasRpc).toEqual([]);
+  });
+
+  test("tipo herdado do protótipo (constructor, toString) também é recusado", async () => {
+    const falso = montarAdmin();
+    mockHeaders();
+    for (const tipo of ["constructor", "toString", "__proto__"]) {
+      const r = await criarLead({
+        tipo: tipo as never,
+        dados: {},
+        paginaUrl: "/",
+        consentimentoLgpd: true,
+      });
+      expect(r.sucesso).toBe(false);
+    }
+    expect(falso.chamadasRpc).toEqual([]);
+  });
+
+  test("campo estourando o limite do schema é recusado antes de qualquer RPC", async () => {
+    const falso = montarAdmin();
+    mockHeaders();
+
+    const resultado = await criarLead({
+      tipo: "financiamento",
+      dados: { ...dadosFinanciamento(), nome: "x".repeat(5000) },
+      paginaUrl: "/financiamento",
+      consentimentoLgpd: true,
+    });
+
+    expect(resultado.sucesso).toBe(false);
+    expect(falso.chamadasRpc).toEqual([]);
+  });
+
+  async function parametrosGravados(paginaUrl: unknown, utm: unknown) {
+    const falso = montarAdmin();
+    mockHeaders();
+    falso.programarRpc("registrar_tentativa_lead", { data: true, error: null });
+    falso.programarRpc("criar_lead_financiamento", {
+      data: { id: "lead-1", protocolo: "FIN-0001" },
+      error: null,
+    });
+    const r = await criarLead({
+      tipo: "financiamento",
+      dados: dadosFinanciamento(),
+      paginaUrl: paginaUrl as string,
+      utm: utm as Record<string, string>,
+      consentimentoLgpd: true,
+    });
+    expect(r.sucesso).toBe(true);
+    const chamada = falso.chamadasRpc.find((c) => c.nome === "criar_lead_financiamento");
+    return chamada!.params as Record<string, unknown>;
+  }
+
+  test("utm: só as chaves conhecidas, textos cortados em 200 caracteres", async () => {
+    const p = await parametrosGravados("/financiamento/", {
+      utm_source: "google",
+      gclid: "g".repeat(500),
+      referrer: "https://www.google.com/",
+      lixo: "x",
+      utm_medium: 42,
+      __proto__: "x",
+    });
+    expect(p.p_utm).toEqual({
+      utm_source: "google",
+      gclid: "g".repeat(200),
+      referrer: "https://www.google.com/",
+    });
+  });
+
+  test("utm que não é objeto vira vazio", async () => {
+    expect((await parametrosGravados("/", "texto")).p_utm).toEqual({});
+    expect((await parametrosGravados("/", ["utm_source"])).p_utm).toEqual({});
+  });
+
+  test("paginaUrl do próprio site vira só caminho + query", async () => {
+    const p = await parametrosGravados("https://rtcapitalimobiliario.com.br/financiamento/?gclid=abc#topo", {});
+    expect(p.p_pagina_url).toBe("/financiamento/?gclid=abc");
+  });
+
+  test("paginaUrl de preview da Vercel e de localhost é aceita; de terceiros vira vazia", async () => {
+    expect((await parametrosGravados("https://site-abc-rt.vercel.app/imoveis/x/", {})).p_pagina_url).toBe("/imoveis/x/");
+    expect((await parametrosGravados("http://localhost:3000/home_equity/", {})).p_pagina_url).toBe("/home_equity/");
+    expect((await parametrosGravados("https://evil.example.com/phishing", {})).p_pagina_url).toBe("");
+    expect((await parametrosGravados("javascript:alert(1)", {})).p_pagina_url).toBe("");
+    expect((await parametrosGravados(12345, {})).p_pagina_url).toBe("");
+  });
+
+  test("paginaUrl enorme é cortada em 500 caracteres", async () => {
+    const p = await parametrosGravados(`/financiamento/?q=${"a".repeat(2000)}`, {});
+    expect((p.p_pagina_url as string).length).toBe(500);
+  });
+});

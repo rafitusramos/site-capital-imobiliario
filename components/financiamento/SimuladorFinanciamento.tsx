@@ -19,6 +19,7 @@ import {
 } from "@/components/leads/LeadFormShell";
 import { TAXAS_PADRAO } from "@/lib/queries/parametros";
 import { rastrear } from "@/lib/analytics/eventos";
+import { LIMITES_CAMPO_LEAD } from "@/lib/validations/limites-lead";
 
 const COMPROMETIMENTO = 0.3;
 
@@ -365,6 +366,7 @@ export function SimuladorFinanciamento({
                   <input
                     id="f-nome"
                     name="nome"
+                    maxLength={LIMITES_CAMPO_LEAD.nome}
                     type="text"
                     autoComplete="name"
                     value={String(valores.nome ?? "")}
@@ -379,6 +381,7 @@ export function SimuladorFinanciamento({
                     <input
                       id="f-cpf"
                       name="cpf"
+                      maxLength={LIMITES_CAMPO_LEAD.cpf}
                       type="text"
                       inputMode="numeric"
                       placeholder="000.000.000-00"
@@ -410,6 +413,7 @@ export function SimuladorFinanciamento({
                   <input
                     id="f-tel"
                     name="telefone"
+                    maxLength={LIMITES_CAMPO_LEAD.telefone}
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
@@ -425,6 +429,7 @@ export function SimuladorFinanciamento({
                   <input
                     id="f-email"
                     name="email"
+                    maxLength={LIMITES_CAMPO_LEAD.email}
                     type="email"
                     autoComplete="email"
                     value={String(valores.email ?? "")}
@@ -601,6 +606,7 @@ export function SimuladorFinanciamento({
                     <input
                       id="f-cidade"
                       name="cidade"
+                      maxLength={LIMITES_CAMPO_LEAD.cidade}
                       type="text"
                       placeholder="Vinhedo"
                       value={String(valores.cidade ?? "")}

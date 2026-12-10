@@ -9,6 +9,7 @@ import { FAQ_HOME_EQUITY } from "@/lib/seo/faqs-landings";
 import { postsParaLeituraOuVazio } from "@/lib/queries/posts-seguro";
 import { LeiaTambem } from "@/components/blog/LeiaTambem";
 import { IMAGEM_OG_PADRAO, OG_IMAGEM_PADRAO } from "@/lib/og";
+import { jsonLdSeguro } from "@/lib/seo/json-ld-seguro";
 
 // A página é estática por padrão; sem revalidate, a taxa lida em build time
 // ficaria congelada para sempre e uma edição em /admin/parametros nunca
@@ -67,7 +68,7 @@ export default async function HomeEquityPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(servicoJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(servicoJsonLd) }}
       />
 
       <header className="hero" id="topo">

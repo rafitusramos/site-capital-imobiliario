@@ -3,6 +3,7 @@ import {
   leadFinanciamentoSchema,
   leadHomeEquitySchema,
   leadImovelSchema,
+  leadConsorcioSchema,
   schemaPorTipo,
 } from "@/lib/validations/lead";
 
@@ -321,5 +322,53 @@ describe("dataNascimento (financiamento e home equity)", () => {
 
   test("imóveis não pede data de nascimento", () => {
     expect(leadImovelSchema.safeParse(baseImovel()).success).toBe(true);
+  });
+});
+
+describe("limites máximos (action anônima: o schema é o limite real)", () => {
+  const longo = (n: number) => "a".repeat(n);
+
+  test("campos comuns: nome, e-mail, telefone e CPF muito longos reprovam", () => {
+    expect(leadImovelSchema.safeParse({ ...baseImovel(), nome: longo(121) }).success).toBe(false);
+    expect(leadImovelSchema.safeParse({ ...baseImovel(), nome: longo(120) }).success).toBe(true);
+    expect(leadImovelSchema.safeParse({ ...baseImovel(), email: `${longo(250)}@x.com` }).success).toBe(false);
+    expect(leadImovelSchema.safeParse({ ...baseImovel(), telefone: "1".repeat(31) }).success).toBe(false);
+    expect(leadImovelSchema.safeParse({ ...baseImovel(), cpf: "1".repeat(21) }).success).toBe(false);
+  });
+
+  test("financiamento: cidade longa, valores acima de 1 bilhão e percentual acima de 100 reprovam", () => {
+    expect(leadFinanciamentoSchema.safeParse({ ...baseFinanciamento(), cidade: longo(81) }).success).toBe(false);
+    expect(leadFinanciamentoSchema.safeParse({ ...baseFinanciamento(), renda: 1_000_000_001 }).success).toBe(false);
+    expect(leadFinanciamentoSchema.safeParse({ ...baseFinanciamento(), valorImovel: 1e12 }).success).toBe(false);
+    expect(leadFinanciamentoSchema.safeParse({ ...baseFinanciamento(), percentualEntrada: 101 }).success).toBe(false);
+    expect(leadFinanciamentoSchema.safeParse({ ...baseFinanciamento(), renda: 1_000_000_000 }).success).toBe(true);
+  });
+
+  test("home equity: número, CEP, área e valores acima do teto reprovam", () => {
+    expect(leadHomeEquitySchema.safeParse({ ...baseHomeEquity(), numero: longo(21) }).success).toBe(false);
+    expect(leadHomeEquitySchema.safeParse({ ...baseHomeEquity(), cep: "1".repeat(13) }).success).toBe(false);
+    expect(leadHomeEquitySchema.safeParse({ ...baseHomeEquity(), areaM2: 100_001 }).success).toBe(false);
+    expect(leadHomeEquitySchema.safeParse({ ...baseHomeEquity(), areaM2: 100_000 }).success).toBe(true);
+    expect(leadHomeEquitySchema.safeParse({ ...baseHomeEquity(), valorImovel: 2e9 }).success).toBe(false);
+  });
+
+  test("imóveis: observações e possuiEntrada longas, valorEntrada gigante reprovam", () => {
+    expect(leadImovelSchema.safeParse({ ...baseImovel(), observacoes: longo(1001) }).success).toBe(false);
+    expect(leadImovelSchema.safeParse({ ...baseImovel(), observacoes: longo(1000) }).success).toBe(true);
+    expect(leadImovelSchema.safeParse({ ...baseImovel(), possuiEntrada: longo(101) }).success).toBe(false);
+    expect(leadImovelSchema.safeParse({ ...baseImovel(), valorEntrada: 5e9 }).success).toBe(false);
+  });
+
+  test("consórcio: valor da carta acima do teto reprova; o válido segue passando", () => {
+    const base = {
+      ...baseImovel(),
+      segmento: "imovel" as const,
+      valorCarta: 300000,
+      prazoMeses: 180,
+      objetivo: "Comprar imóvel",
+      jaPossuiConsorcio: false,
+    };
+    expect(leadConsorcioSchema.safeParse(base).success).toBe(true);
+    expect(leadConsorcioSchema.safeParse({ ...base, valorCarta: 1e10 }).success).toBe(false);
   });
 });
