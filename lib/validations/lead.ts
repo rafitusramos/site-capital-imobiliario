@@ -9,14 +9,19 @@ import { isoDataNascimentoValida } from "@/lib/data-nascimento";
  * formatação do input.
  */
 
+// Limites máximos: esta action é anônima e o corpo aceito pelo servidor é grande
+// (serverActions.bodySizeLimit = 5mb, necessário para o upload do admin). Quem segura o
+// tamanho do que entra no banco são estes `.max()`, não o limite do corpo.
 const nomeSchema = z
   .string()
   .trim()
-  .min(3, "Informe seu nome completo.");
+  .min(3, "Informe seu nome completo.")
+  .max(120, "Nome muito longo.");
 
-const emailSchema = z.string().trim().email("Informe um e-mail válido.");
+const emailSchema = z.string().trim().max(254, "E-mail muito longo.").email("Informe um e-mail válido.");
 
-const telefoneSchema = z.string().transform((valor, ctx) => {
+// O telefone chega com máscara; 30 caracteres de sobra para "+55 (19) 99999-9999".
+const telefoneSchema = z.string().max(30, "Telefone inválido.").transform((valor, ctx) => {
   if (!telefoneValido(valor)) {
     ctx.addIssue({ code: "custom", message: "Informe um telefone válido com DDD." });
     return z.NEVER;
@@ -26,6 +31,7 @@ const telefoneSchema = z.string().transform((valor, ctx) => {
 
 const cpfSchema = z
   .string()
+  .max(20, "Informe um CPF válido.")
   .optional()
   .transform((valor) => {
     if (!valor) return undefined;
@@ -39,6 +45,7 @@ const cpfSchema = z
 // leads de crédito: a idade entra no seguro MIP. Imóveis não pede.
 const dataNascimentoSchema = z
   .string()
+  .max(10, "Informe uma data de nascimento válida.")
   .refine((v) => isoDataNascimentoValida(v), { message: "Informe uma data de nascimento válida." });
 
 const camposComuns = {
@@ -49,15 +56,18 @@ const camposComuns = {
 };
 
 const numeroPositivo = z.number().finite().nonnegative();
+// Teto de valores em reais (1 bilhão) e de área (m²): nada legítimo passa disso.
+const valorMonetario = numeroPositivo.max(1_000_000_000, "Valor acima do permitido.");
+const areaMaxima = numeroPositivo.max(100_000, "Área acima do permitido.");
 
 export const leadFinanciamentoSchema = z.object({
   ...camposComuns,
   dataNascimento: dataNascimentoSchema,
-  renda: numeroPositivo,
+  renda: valorMonetario,
   tipoRemuneracao: z.enum(["Assalariado", "Empresário / Autônomo"]),
-  entradaDisponivel: numeroPositivo,
+  entradaDisponivel: valorMonetario,
   usaFgts: z.boolean(),
-  valorImovel: numeroPositivo,
+  valorImovel: valorMonetario,
   momentoCompra: z.enum(["Ainda procurando", "Já escolhi o imóvel", "Em negociação"]),
   tipoImovel: z.enum([
     "Apartamento",
@@ -66,19 +76,19 @@ export const leadFinanciamentoSchema = z.object({
     "Terreno em condomínio",
     "Sala Comercial",
   ]),
-  cidade: z.string().trim().min(2, "Informe a cidade."),
+  cidade: z.string().trim().min(2, "Informe a cidade.").max(80, "Cidade muito longa."),
   estado: z.string().trim().length(2, "Informe a UF (2 letras).").toUpperCase(),
   // Derivados do simulador no momento do envio (lib/financeiro.ts).
-  percentualEntrada: numeroPositivo,
-  valorCredito: numeroPositivo,
+  percentualEntrada: numeroPositivo.max(100, "Percentual inválido."),
+  valorCredito: valorMonetario,
   prazoMeses: z.number().int().min(120).max(420),
-  parcelaEstimada: numeroPositivo,
+  parcelaEstimada: valorMonetario,
 });
 
 export const leadHomeEquitySchema = z.object({
   ...camposComuns,
   dataNascimento: dataNascimentoSchema,
-  renda: numeroPositivo,
+  renda: valorMonetario,
   tipoRemuneracao: z.enum(["Assalariado", "Empresário / Autônomo"]),
   objetivoCredito: z.enum([
     "Investir no meu negócio",
@@ -88,16 +98,16 @@ export const leadHomeEquitySchema = z.object({
     "Consumo",
   ]),
   tipoImovel: z.enum(["Apartamento", "Casa", "Terreno em condomínio", "Galpão", "Sala Comercial", "Loja"]),
-  cep: z.string().transform((v) => v.replace(/\D/g, "")).refine((v) => v.length === 8, "CEP inválido."),
-  numero: z.string().trim().min(1, "Informe o número."),
-  areaM2: numeroPositivo,
-  valorImovel: numeroPositivo,
+  cep: z.string().max(12, "CEP inválido.").transform((v) => v.replace(/\D/g, "")).refine((v) => v.length === 8, "CEP inválido."),
+  numero: z.string().trim().min(1, "Informe o número.").max(20, "Número muito longo."),
+  areaM2: areaMaxima,
+  valorImovel: valorMonetario,
   imovelQuitado: z.boolean(),
-  saldoDevedor: numeroPositivo.optional(),
+  saldoDevedor: valorMonetario.optional(),
   // Derivados do simulador no momento do envio.
-  valorCreditoEstimado: numeroPositivo,
+  valorCreditoEstimado: valorMonetario,
   prazoMeses: z.number().int().min(60).max(240),
-  parcelaEstimada: numeroPositivo,
+  parcelaEstimada: valorMonetario,
 }).superRefine((dados, ctx) => {
   if (!dados.imovelQuitado && dados.saldoDevedor === undefined) {
     ctx.addIssue({
@@ -113,10 +123,10 @@ export const leadImovelSchema = z.object({
   imovelId: z.string().uuid().optional(),
   formaPagamento: z.enum(["financiamento", "a_vista", "fgts_financiamento", "permuta"]).optional(),
   prazoCompra: z.enum(["imediato", "ate_3_meses", "ate_6_meses", "pesquisando"]).optional(),
-  possuiEntrada: z.string().optional(),
-  valorEntrada: numeroPositivo.optional(),
+  possuiEntrada: z.string().max(100).optional(),
+  valorEntrada: valorMonetario.optional(),
   jaTemAprovacao: z.boolean().optional(),
-  observacoes: z.string().optional(),
+  observacoes: z.string().max(1000, "Observações muito longas.").optional(),
 });
 
 /** Prazo do consórcio: o formulário oferece faixas e envia o teto de cada uma (meses). */
@@ -145,9 +155,9 @@ export const leadConsorcioSchema = z
   .object({
     ...camposComuns,
     segmento: z.enum(SEGMENTOS_CONSORCIO),
-    valorCarta: numeroPositivo.refine((v) => v > 0, "Informe o valor da carta."),
+    valorCarta: valorMonetario.refine((v) => v > 0, "Informe o valor da carta."),
     prazoMeses: z.number().int().refine((v) => (PRAZOS_CONSORCIO as readonly number[]).includes(v), "Prazo inválido."),
-    objetivo: z.string(),
+    objetivo: z.string().max(100),
     jaPossuiConsorcio: z.boolean(),
   })
   .refine((d) => OBJETIVOS_POR_SEGMENTO[d.segmento].includes(d.objetivo), {
