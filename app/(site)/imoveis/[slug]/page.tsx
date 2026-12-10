@@ -37,6 +37,7 @@ import {
 } from "@/lib/imoveis/seo";
 import { SITE_URL } from "@/lib/site";
 import { imagemOg, SITE_NOME } from "@/lib/og";
+import { jsonLdSeguro } from "@/lib/seo/json-ld-seguro";
 
 export const revalidate = 3600;
 
@@ -459,29 +460,29 @@ export default async function PaginaImovel({ params }: PaginaImovelProps) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(productJsonLd) }}
       />
       {listingJsonLd ? (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(listingJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdSeguro(listingJsonLd) }}
         />
       ) : null}
       {videoJsonLd ? (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(videoJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdSeguro(videoJsonLd) }}
         />
       ) : null}
       {faqJsonLd ? (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdSeguro(faqJsonLd) }}
         />
       ) : null}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(breadcrumbJsonLd) }}
       />
 
       <div className="im-lp-com-barra">

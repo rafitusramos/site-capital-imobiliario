@@ -26,6 +26,7 @@ import {
   dataDeRevisaoVisivel,
   formatarDataRevisao,
 } from "@/lib/blog/revisao";
+import { jsonLdSeguro } from "@/lib/seo/json-ld-seguro";
 
 export const revalidate = 3600;
 
@@ -95,7 +96,7 @@ export default async function PaginaArtigo({ params }: PaginaArtigoProps) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogPostingJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(blogPostingJsonLd) }}
       />
       <div className="artigo-secao">
         <article className="artigo-corpo" id="topo">

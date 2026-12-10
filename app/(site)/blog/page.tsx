@@ -4,6 +4,7 @@ import { BlogFiltro } from "@/components/blog/BlogFiltro";
 import { montarItemList } from "@/lib/seo/lista";
 import { montarBreadcrumb } from "@/lib/seo/breadcrumb";
 import { IMAGEM_OG_PADRAO, OG_IMAGEM_PADRAO, SITE_NOME } from "@/lib/og";
+import { jsonLdSeguro } from "@/lib/seo/json-ld-seguro";
 
 export const revalidate = 3600;
 
@@ -49,7 +50,7 @@ export default async function BlogIndicePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(jsonLd) }}
       />
       <header className="blog-hero" id="topo">
         <div className="wrap">
