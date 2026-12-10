@@ -22,7 +22,7 @@ describe("autor", () => {
   test("dados fixos do autor", () => {
     expect(AUTOR.nome).toBe("Rafael Teixeira");
     expect(AUTOR.url).toBe("/sobre/");
-    expect(AUTOR.foto).toBe("/images/rafael-teixeira.jpg");
+    expect(AUTOR.foto).toBe("/images/rafael-teixeira-2026.jpg");
     expect(AUTOR.registro).toBe("CRECI-SP 283020-F");
   });
 });

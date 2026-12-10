@@ -328,7 +328,7 @@ para fazer numa imagem servida em página pública.
   **As capas do blog (bucket público `blog-images`) também passam pelo otimizador**
   (`PostCard`/`PostCardDestaque` e a capa do artigo, que segue `priority`), com o
   predicado `ehCapaDeBlogOtimizavel` e `sizes` em `SIZES_CARD_BLOG`/`SIZES_DESTAQUE_BLOG`/
-  `SIZES_CAPA_ARTIGO`; a foto local do Rafael (`/images/rafael-teixeira.jpg`) em home e
+  `SIZES_CAPA_ARTIGO`; a foto local do Rafael (`/images/rafael-teixeira-2026.jpg`) em home e
   `/sobre/` também usa `next/image`. Capa nova do blog tem nome UUID (`upsert: false`),
   então o cache de 1 ano é seguro; não regrave um arquivo existente no mesmo nome. A lista
   `deviceSizes`/`imageSizes` é curta de propósito: cada largura x formato é uma

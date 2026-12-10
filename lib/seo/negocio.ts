@@ -92,7 +92,7 @@ export const RAFAEL_NODE = {
   "@id": `${SITE_URL}/#rafael`,
   name: "Rafael Teixeira",
   url: `${SITE_URL}/sobre/`,
-  image: `${SITE_URL}/images/rafael-teixeira.jpg`,
+  image: `${SITE_URL}/images/rafael-teixeira-2026.jpg`,
   jobTitle: "Corretor de Imóveis · Correspondente Bancário",
   // O LinkedIn é perfil pessoal (/in/), por isso fica só aqui e não em #negocio.
   sameAs: [INSTAGRAM_URL, LINKEDIN_URL],
