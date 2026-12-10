@@ -8,6 +8,7 @@ import { FAQ_CONSORCIO } from "@/lib/seo/faqs-landings";
 import { postsParaLeituraOuVazio } from "@/lib/queries/posts-seguro";
 import { LeiaTambem } from "@/components/blog/LeiaTambem";
 import { IMAGEM_OG_PADRAO, OG_IMAGEM_PADRAO } from "@/lib/og";
+import { jsonLdSeguro } from "@/lib/seo/json-ld-seguro";
 
 // RASCUNHO: o texto desta página será revisado pelo dono. Regras para qualquer revisão:
 // não citar administradora, percentual, taxa nem prazo médio de contemplação, e não prometer
@@ -70,7 +71,7 @@ export default async function ConsorcioPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(servicoJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(servicoJsonLd) }}
       />
 
       <header className="hero" id="topo">

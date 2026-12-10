@@ -11,6 +11,7 @@ import {
   type LeadConsorcioInput,
   type LeadImovelInput,
 } from "@/lib/validations/lead";
+import { filtrarUtm, normalizarPaginaUrl, tipoDeLeadValido } from "@/lib/validations/lead-envelope";
 import { after } from "next/server";
 import { dispararAvisosNovoLead } from "@/lib/email/notificar";
 import { camposDoFormulario } from "@/lib/email/campos-lead";
@@ -174,6 +175,11 @@ export async function criarLead(input: CriarLeadInput): Promise<CriarLeadResulta
     };
   }
 
+  // `tipo` vem do cliente: desconhecido não pode virar `schema undefined` (500).
+  if (!tipoDeLeadValido(input.tipo)) {
+    return { sucesso: false, erro: "Dados inválidos. Revise o formulário." };
+  }
+
   const schema = schemaPorTipo[input.tipo];
   const parsed = schema.safeParse(input.dados);
   if (!parsed.success) {
@@ -192,32 +198,33 @@ export async function criarLead(input: CriarLeadInput): Promise<CriarLeadResulta
   }
 
   const origem = ORIGEM_POR_TIPO[input.tipo];
-  const utm = input.utm ?? {};
+  const utm = filtrarUtm(input.utm);
+  const paginaUrl = normalizarPaginaUrl(input.paginaUrl);
 
   let resultado: { data: Database["public"]["Tables"]["leads"]["Row"] | null; error: unknown };
   switch (input.tipo) {
     case "financiamento":
       resultado = await admin.rpc(
         "criar_lead_financiamento",
-        parametrosFinanciamento(parsed.data as LeadFinanciamentoInput, origem, input.paginaUrl, utm),
+        parametrosFinanciamento(parsed.data as LeadFinanciamentoInput, origem, paginaUrl, utm),
       );
       break;
     case "home-equity":
       resultado = await admin.rpc(
         "criar_lead_home_equity",
-        parametrosHomeEquity(parsed.data as LeadHomeEquityInput, origem, input.paginaUrl, utm),
+        parametrosHomeEquity(parsed.data as LeadHomeEquityInput, origem, paginaUrl, utm),
       );
       break;
     case "consorcio":
       resultado = await admin.rpc(
         "criar_lead_consorcio",
-        parametrosConsorcio(parsed.data as LeadConsorcioInput, origem, input.paginaUrl, utm),
+        parametrosConsorcio(parsed.data as LeadConsorcioInput, origem, paginaUrl, utm),
       );
       break;
     case "imoveis":
       resultado = await admin.rpc(
         "criar_lead_imovel",
-        parametrosImovel(parsed.data as LeadImovelInput, origem, input.paginaUrl, utm),
+        parametrosImovel(parsed.data as LeadImovelInput, origem, paginaUrl, utm),
       );
       break;
   }

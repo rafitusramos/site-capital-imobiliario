@@ -18,6 +18,7 @@ import {
 } from "@/components/leads/LeadFormShell";
 import { TAXAS_PADRAO } from "@/lib/queries/parametros";
 import { rastrear } from "@/lib/analytics/eventos";
+import { LIMITES_CAMPO_LEAD } from "@/lib/validations/limites-lead";
 
 const LTV = 0.6;
 
@@ -233,6 +234,7 @@ export function SimuladorHomeEquity({
                   <input
                     id="f-nome"
                     name="nome"
+                    maxLength={LIMITES_CAMPO_LEAD.nome}
                     type="text"
                     autoComplete="name"
                     value={String(valores.nome ?? "")}
@@ -247,6 +249,7 @@ export function SimuladorHomeEquity({
                     <input
                       id="f-cpf"
                       name="cpf"
+                      maxLength={LIMITES_CAMPO_LEAD.cpf}
                       type="text"
                       inputMode="numeric"
                       placeholder="000.000.000-00"
@@ -278,6 +281,7 @@ export function SimuladorHomeEquity({
                   <input
                     id="f-tel"
                     name="telefone"
+                    maxLength={LIMITES_CAMPO_LEAD.telefone}
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
@@ -293,6 +297,7 @@ export function SimuladorHomeEquity({
                   <input
                     id="f-email"
                     name="email"
+                    maxLength={LIMITES_CAMPO_LEAD.email}
                     type="email"
                     autoComplete="email"
                     value={String(valores.email ?? "")}
@@ -397,6 +402,7 @@ export function SimuladorHomeEquity({
                     <input
                       id="f-cep"
                       name="cep"
+                      maxLength={LIMITES_CAMPO_LEAD.cep}
                       type="text"
                       inputMode="numeric"
                       placeholder="13280-000"
@@ -412,6 +418,7 @@ export function SimuladorHomeEquity({
                     <input
                       id="f-num"
                       name="numero"
+                      maxLength={LIMITES_CAMPO_LEAD.numero}
                       type="text"
                       inputMode="numeric"
                       placeholder="123"

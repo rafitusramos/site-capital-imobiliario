@@ -14,6 +14,7 @@ import {
 } from "@/lib/validations/lead";
 import { mascaraMoeda, mascaraTelefone } from "@/lib/mascaras";
 import { digitos, telefoneValido } from "@/lib/financeiro";
+import { LIMITES_CAMPO_LEAD } from "@/lib/validations/limites-lead";
 
 // Faixas de prazo oferecidas. O formulário envia o teto da faixa (meses), que é o
 // que a coluna `lead_consorcio.prazo_meses` guarda. Mesmos valores do schema do servidor.
@@ -224,6 +225,7 @@ export function LeadConsorcioModal() {
                 <input
                   id="f-nome"
                   name="nome"
+                  maxLength={LIMITES_CAMPO_LEAD.nome}
                   type="text"
                   autoComplete="name"
                   value={String(valores.nome ?? "")}
@@ -237,6 +239,7 @@ export function LeadConsorcioModal() {
                 <input
                   id="f-tel"
                   name="telefone"
+                  maxLength={LIMITES_CAMPO_LEAD.telefone}
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel"
@@ -252,6 +255,7 @@ export function LeadConsorcioModal() {
                 <input
                   id="f-email"
                   name="email"
+                  maxLength={LIMITES_CAMPO_LEAD.email}
                   type="email"
                   autoComplete="email"
                   value={String(valores.email ?? "")}

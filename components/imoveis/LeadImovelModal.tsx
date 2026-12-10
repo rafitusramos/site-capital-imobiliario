@@ -14,6 +14,7 @@ import { mascaraTelefone } from "@/lib/mascaras";
 import { telefoneValido } from "@/lib/financeiro";
 import { TEXTO_CONSENTIMENTO } from "@/lib/legal";
 import { rastrear } from "@/lib/analytics/eventos";
+import { LIMITES_CAMPO_LEAD } from "@/lib/validations/limites-lead";
 
 export interface LeadImovelModalHandle {
   abrir: (rotuloCta: string) => void;
@@ -225,6 +226,7 @@ export const LeadImovelModal = forwardRef<LeadImovelModalHandle, LeadImovelModal
                 <label htmlFor="li-nome">Nome completo</label>
                 <input
                   id="li-nome"
+                  maxLength={LIMITES_CAMPO_LEAD.nome}
                   type="text"
                   autoComplete="name"
                   value={valores.nome}
@@ -237,6 +239,7 @@ export const LeadImovelModal = forwardRef<LeadImovelModalHandle, LeadImovelModal
                 <label htmlFor="li-telefone">Telefone (WhatsApp)</label>
                 <input
                   id="li-telefone"
+                  maxLength={LIMITES_CAMPO_LEAD.telefone}
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel"
@@ -250,6 +253,7 @@ export const LeadImovelModal = forwardRef<LeadImovelModalHandle, LeadImovelModal
                 <label htmlFor="li-email">E-mail</label>
                 <input
                   id="li-email"
+                  maxLength={LIMITES_CAMPO_LEAD.email}
                   type="email"
                   autoComplete="email"
                   value={valores.email}

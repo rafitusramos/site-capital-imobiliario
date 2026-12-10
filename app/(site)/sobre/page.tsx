@@ -5,6 +5,7 @@ import { IMAGEM_OG_PADRAO, OG_IMAGEM_PADRAO } from "@/lib/og";
 import { montarBreadcrumb } from "@/lib/seo/breadcrumb";
 import { montarProfilePage } from "@/lib/seo/perfil";
 import { DESCRICAO_SOBRE } from "@/lib/autor";
+import { jsonLdSeguro } from "@/lib/seo/json-ld-seguro";
 
 const TITULO = "Sobre — Rafael Teixeira · Capital Imobiliário";
 const DESCRICAO = DESCRICAO_SOBRE;
@@ -42,7 +43,7 @@ export default function SobrePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(sobreJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(sobreJsonLd) }}
       />
       <header className="hero hero-sobre">
         <div className="wrap">

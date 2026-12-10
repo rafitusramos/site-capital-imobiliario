@@ -12,6 +12,7 @@ import { Tags } from "@/components/analytics/Tags";
 import { CapturaAtribuicao } from "@/components/analytics/CapturaAtribuicao";
 import { BannerConsentimento } from "@/components/consentimento/BannerConsentimento";
 import { AbrirPreferenciasCookies } from "@/components/consentimento/AbrirPreferenciasCookies";
+import { jsonLdSeguro } from "@/lib/seo/json-ld-seguro";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -46,7 +47,7 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(negocioGraphJsonLd),
+            __html: jsonLdSeguro(negocioGraphJsonLd),
           }}
         />
         <SiteNav />
