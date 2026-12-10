@@ -44,7 +44,7 @@ async function vigiarCsp(page: Page): Promise<Violacao[]> {
   await page.exposeFunction("__relatarCsp", (diretiva: string, bloqueado: string, pagina: string, fonte: string) => {
     const v = { diretiva, bloqueado: origemDe(bloqueado), pagina, fonte };
     if (process.env.E2E_CSP_LOG) appendFileSync(process.env.E2E_CSP_LOG, JSON.stringify(v) + "\n");
-    if (!/vercel\.live/.test(bloqueado) && !/vercel\.live/.test(fonte)) violacoes.push(v);
+    violacoes.push(v);
   });
   await page.addInitScript(() => {
     document.addEventListener("securitypolicyviolation", (e) => {
@@ -102,6 +102,16 @@ testePublico.describe("a. cabeçalhos de segurança", () => {
   });
 });
 
+testePublico("a. preview: a CSP Report-Only contém vercel.live e upgrade-insecure-requests não existe (modo report-only)", async ({ request }) => {
+  const r = await request.get("/", { maxRedirects: 0 });
+  const csp = r.headers()["content-security-policy-report-only"] ?? "";
+  expect(csp, "CSP report-only").toBeTruthy();
+  expect(csp).toContain("https://vercel.live");
+  expect(csp).toContain("https://analytics.google.com");
+  expect(csp).toMatch(/img-src 'self' data: blob: https:(;|$)/);
+  expect(csp).not.toContain("upgrade-insecure-requests");
+  // Produção não pode ser checada antes do merge: conferir no smoke pós-merge que lá NÃO há vercel.live.
+});
 // ---------------------------------------------------------------- b. violações de CSP (site público)
 testePublico.describe("b. CSP report-only, site público", () => {
   testePublico.setTimeout(120_000);
@@ -141,7 +151,7 @@ testePublico.describe("b. CSP report-only, site público", () => {
     expect(violacoes, `Violações de CSP:\n${relatar(violacoes)}`).toEqual([]);
   });
 
-  testePublico("sem aviso de console 'upgrade-insecure-requests ignorada' (quebra os specs de console limpo)", async ({ page }) => {
+  testePublico("sem aviso de console 'upgrade-insecure-requests ignorada' (regressão da rodada 1, corrigida)", async ({ page }) => {
     const avisos: string[] = [];
     page.on("console", (msg) => {
       if (/Content Security Policy/i.test(msg.text()) && /ignored|ignorada/i.test(msg.text())) avisos.push(`${msg.type()}: ${msg.text()}`);
@@ -360,4 +370,80 @@ testePublico.describe("e. limites do formulário (sem enviar)", () => {
   });
 });
 
+// ---------------------------------------------------------------- f. maxLength dos formulários
+const LIMITES = { nome: 120, email: 254, telefone: 30, cpf: 20, cidade: 80, numero: 20, cep: 12 };
+
+async function conferirMaxLength(page: Page, campos: Record<string, number>) {
+  for (const [id, limite] of Object.entries(campos)) {
+    const campo = page.locator(`#${id}`);
+    await expect(campo, `#${id} existe no DOM`).toHaveCount(1);
+    await expect(campo, `#${id} maxlength`).toHaveAttribute("maxlength", String(limite));
+  }
+}
+async function digitar300NoNome(page: Page, id: string) {
+  const nome = page.locator(`#${id}`);
+  await expect(nome).toBeVisible();
+  await nome.click();
+  await nome.pressSequentially("A".repeat(300), { delay: 0 });
+  expect((await nome.inputValue()).length, "300 caracteres digitados no nome").toBe(LIMITES.nome);
+}
+
+testePublico.describe("f. maxLength nos formulários públicos (sem enviar)", () => {
+  testePublico.setTimeout(90_000);
+
+  testePublico("financiamento", async ({ page }) => {
+    await page.goto("/financiamento/");
+    const painel = page.locator(".scrim.aberto .painel");
+    await expect(async () => {
+      await page.getByRole("button", { name: "Solicitar pré-aprovação sem custo" }).click();
+      await expect(painel).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await digitar300NoNome(page, "f-nome");
+    await conferirMaxLength(page, { "f-nome": LIMITES.nome, "f-cpf": LIMITES.cpf, "f-tel": LIMITES.telefone, "f-email": LIMITES.email, "f-cidade": LIMITES.cidade });
+  });
+
+  testePublico("home equity", async ({ page }) => {
+    await page.goto("/home_equity/");
+    const painel = page.locator(".scrim.aberto .painel");
+    await expect(async () => {
+      await page.getByRole("button", { name: "Solicitar análise sem custo" }).first().click();
+      await expect(painel).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await digitar300NoNome(page, "f-nome");
+    await conferirMaxLength(page, { "f-nome": LIMITES.nome, "f-cpf": LIMITES.cpf, "f-tel": LIMITES.telefone, "f-email": LIMITES.email, "f-cep": LIMITES.cep, "f-num": LIMITES.numero });
+  });
+
+  testePublico("consórcio", async ({ page }) => {
+    await page.goto("/consorcio/");
+    const painel = page.locator(".scrim.aberto .painel");
+    await expect(async () => {
+      await page.locator("[data-abrir-lead]").first().click();
+      await expect(painel).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    // O nome fica no passo 3: avança preenchendo valores válidos e clicando só em "Próximo" (nunca em "Enviar solicitação").
+    const bloco = (n: number) => painel.locator(`[data-bloco="${n}"]`);
+    await bloco(0).locator("#f-segmento").selectOption({ index: 1 });
+    await bloco(0).locator("#f-objetivo").selectOption({ index: 1 });
+    await bloco(0).locator("#f-carta").fill("300000");
+    await painel.getByRole("button", { name: "Próximo" }).click();
+    await bloco(1).locator("#f-prazo").selectOption({ index: 1 });
+    await bloco(1).locator("#f-possui").selectOption("nao");
+    await painel.getByRole("button", { name: "Próximo" }).click();
+    await digitar300NoNome(page, "f-nome");
+    await conferirMaxLength(page, { "f-nome": LIMITES.nome, "f-tel": LIMITES.telefone, "f-email": LIMITES.email });
+  });
+
+  testePublico("modal do imóvel", async ({ page, request }) => {
+    const { imovel } = await caminhosDoSite(request);
+    testePublico.skip(!imovel, "nenhum imóvel publicado");
+    await page.goto(imovel!);
+    const gatilho = page.locator("[data-abrir-lead]:visible").first();
+    await expect(async () => {
+      await gatilho.click();
+      await expect(page.locator("#li-nome")).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await digitar300NoNome(page, "li-nome");
+    await conferirMaxLength(page, { "li-nome": LIMITES.nome, "li-telefone": LIMITES.telefone, "li-email": LIMITES.email });
+  });
+});
 
