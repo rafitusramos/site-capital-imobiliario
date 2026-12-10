@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import nextConfig from "@/next.config";
 import { NOME_CABECALHO_CSP } from "@/lib/seguranca/csp";
 
@@ -28,5 +28,27 @@ describe("next.config headers()", () => {
 
   test("não anuncia X-Powered-By", () => {
     expect(nextConfig.poweredByHeader).toBe(false);
+  });
+});
+
+describe("vercel.live na CSP depende de VERCEL_ENV no build", () => {
+  async function csp(vercelEnv: string | undefined): Promise<string> {
+    vi.resetModules();
+    if (vercelEnv === undefined) vi.stubEnv("VERCEL_ENV", "");
+    else vi.stubEnv("VERCEL_ENV", vercelEnv);
+    const { default: cfg } = await import("@/next.config");
+    const regra = (await cfg.headers!()).find((r) => r.source === "/:path*")!;
+    return regra.headers.find((h) => h.key === NOME_CABECALHO_CSP)!.value;
+  }
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  test("preview libera vercel.live", async () => {
+    expect(await csp("preview")).toContain("https://vercel.live");
+  });
+
+  test("produção e ambiente local não liberam", async () => {
+    expect(await csp("production")).not.toContain("vercel.live");
+    expect(await csp(undefined)).not.toContain("vercel.live");
   });
 });

@@ -1,6 +1,8 @@
+import "@/lib/validations/zod-config";
 import { z } from "zod";
 import { cpfValido, telefoneValido } from "@/lib/financeiro";
 import { isoDataNascimentoValida } from "@/lib/data-nascimento";
+import { LIMITES_CAMPO_LEAD as L } from "@/lib/validations/limites-lead";
 
 /**
  * Schemas Zod para os leads capturados pelo site (financiamento, home-equity,
@@ -16,12 +18,12 @@ const nomeSchema = z
   .string()
   .trim()
   .min(3, "Informe seu nome completo.")
-  .max(120, "Nome muito longo.");
+  .max(L.nome, "Nome muito longo.");
 
-const emailSchema = z.string().trim().max(254, "E-mail muito longo.").email("Informe um e-mail válido.");
+const emailSchema = z.string().trim().max(L.email, "E-mail muito longo.").email("Informe um e-mail válido.");
 
 // O telefone chega com máscara; 30 caracteres de sobra para "+55 (19) 99999-9999".
-const telefoneSchema = z.string().max(30, "Telefone inválido.").transform((valor, ctx) => {
+const telefoneSchema = z.string().max(L.telefone, "Telefone inválido.").transform((valor, ctx) => {
   if (!telefoneValido(valor)) {
     ctx.addIssue({ code: "custom", message: "Informe um telefone válido com DDD." });
     return z.NEVER;
@@ -31,7 +33,7 @@ const telefoneSchema = z.string().max(30, "Telefone inválido.").transform((valo
 
 const cpfSchema = z
   .string()
-  .max(20, "Informe um CPF válido.")
+  .max(L.cpf, "Informe um CPF válido.")
   .optional()
   .transform((valor) => {
     if (!valor) return undefined;
@@ -76,7 +78,7 @@ export const leadFinanciamentoSchema = z.object({
     "Terreno em condomínio",
     "Sala Comercial",
   ]),
-  cidade: z.string().trim().min(2, "Informe a cidade.").max(80, "Cidade muito longa."),
+  cidade: z.string().trim().min(2, "Informe a cidade.").max(L.cidade, "Cidade muito longa."),
   estado: z.string().trim().length(2, "Informe a UF (2 letras).").toUpperCase(),
   // Derivados do simulador no momento do envio (lib/financeiro.ts).
   percentualEntrada: numeroPositivo.max(100, "Percentual inválido."),
@@ -98,8 +100,8 @@ export const leadHomeEquitySchema = z.object({
     "Consumo",
   ]),
   tipoImovel: z.enum(["Apartamento", "Casa", "Terreno em condomínio", "Galpão", "Sala Comercial", "Loja"]),
-  cep: z.string().max(12, "CEP inválido.").transform((v) => v.replace(/\D/g, "")).refine((v) => v.length === 8, "CEP inválido."),
-  numero: z.string().trim().min(1, "Informe o número.").max(20, "Número muito longo."),
+  cep: z.string().max(L.cep, "CEP inválido.").transform((v) => v.replace(/\D/g, "")).refine((v) => v.length === 8, "CEP inválido."),
+  numero: z.string().trim().min(1, "Informe o número.").max(L.numero, "Número muito longo."),
   areaM2: areaMaxima,
   valorImovel: valorMonetario,
   imovelQuitado: z.boolean(),

@@ -727,8 +727,14 @@ Financiamento, Home Equity, Consórcio, Imóveis.
   `poweredByHeader: false` vivem em `next.config.ts` (`headers()`, travado em
   `tests/unidade/next-config-headers.test.ts`). A CSP é montada em `lib/seguranca/csp.ts` e hoje
   sai como **`Content-Security-Policy-Report-Only`**: para ativar, depois de preview e produção
-  sem violações no console, troque `NOME_CABECALHO_CSP` para `Content-Security-Policy`. Toda
-  origem nova de terceiros (tag, embed, CDN) entra **nesse arquivo**. `'unsafe-inline'` em
+  sem violações no console, troque `MODO_CSP` para `"enforce"` (muda o nome do cabeçalho e acrescenta
+  `upgrade-insecure-requests`, que **só** existe no modo enforce: em Report-Only o navegador a ignora e
+  loga erro de console em toda página). `img-src` é `'self' data: blob: https:` (o admin aceita URL
+  externa de imagem; não dá para enumerar). `https://vercel.live` entra em script/frame/connect **só**
+  no build de preview (`VERCEL_ENV === "preview"`), nunca em produção. Toda origem nova de terceiros
+  (tag, embed, CDN) entra **nesse arquivo**. O zod roda com `jitless` (`lib/validations/zod-config.ts`,
+  importado por `lead.ts`): o JIT sonda `new Function` e a CSP sem `'unsafe-eval'` registraria violação
+  de `eval` nos formulários. `'unsafe-inline'` em
   `script-src` é deliberado (nonce tornaria toda página dinâmica e mataria ISR/estáticas). Não há
   `report-uri`: não existe rota de relatório.
 - **JSON-LD sempre por `jsonLdSeguro`** (`lib/seo/json-ld-seguro.ts`), nunca `JSON.stringify` cru em

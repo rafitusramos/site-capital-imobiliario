@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { REDIRECTS_LEGADOS } from "./lib/seo/redirects-legados";
-import { NOME_CABECALHO_CSP, montarCsp } from "./lib/seguranca/csp";
+import { MODO_CSP, NOME_CABECALHO_CSP, montarCsp } from "./lib/seguranca/csp";
 
 // Host do Supabase Storage, derivado da URL do projeto. Espelha `hostDoSupabase`
 // (lib/imoveis/imagem-otimizada.ts), que este arquivo não consegue importar pelo
@@ -84,7 +84,12 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
-          { key: NOME_CABECALHO_CSP, value: montarCsp({ supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL }) },
+          { key: NOME_CABECALHO_CSP, value: montarCsp({
+              supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+              modo: MODO_CSP,
+              // VERCEL_ENV é lido no build: só o deploy de preview recebe vercel.live.
+              preview: process.env.VERCEL_ENV === "preview",
+            }), },
         ],
       },
     ];
