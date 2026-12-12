@@ -579,7 +579,7 @@ describe("criarLead — e-mails", () => {
 
     expect(resultado).toEqual({ sucesso: true, protocolo: "FIN-0001" });
     expect(dispararAvisosNovoLead).not.toHaveBeenCalled();
-    expect(agendados).toHaveLength(1);
+    expect(agendados).toHaveLength(2); // e-mails + WhatsApp (o carimbo de consentimento gravou)
 
     await agendados[0]();
     expect(dispararAvisosNovoLead).toHaveBeenCalledWith(
