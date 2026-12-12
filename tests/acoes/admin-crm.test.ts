@@ -120,6 +120,8 @@ describe("moverLead", () => {
   test("sucesso chama mover_lead_crm e revalida o quadro", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
+    // Leitura prévia do lead (para o "de" do e-mail): aqui ilegível, então nada é agendado.
+    falso.programarResposta("leads", "select", { data: null, error: null });
     falso.programarRpc("mover_lead_crm", { data: { id: LEAD_1, status: "simulacao" }, error: null });
 
     const resultado = await moverLead({ leadId: LEAD_1, etapa: "simulacao" });
@@ -139,6 +141,7 @@ describe("moverLead", () => {
   ])("traduz a exceção %s do banco", async (codigo, mensagem) => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
+    falso.programarResposta("leads", "select", { data: null, error: null });
     falso.programarRpc("mover_lead_crm", { data: null, error: { message: codigo } });
 
     const resultado = await moverLead({ leadId: LEAD_1, etapa: "perdido", motivo: "preco" });
@@ -149,6 +152,7 @@ describe("moverLead", () => {
   test("erro não mapeado devolve mensagem genérica", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
+    falso.programarResposta("leads", "select", { data: null, error: null });
     falso.programarRpc("mover_lead_crm", { data: null, error: { message: "algo_desconhecido" } });
 
     const resultado = await moverLead({ leadId: LEAD_1, etapa: "simulacao" });
@@ -159,6 +163,7 @@ describe("moverLead", () => {
   test("RPC sem erro mas sem dado devolve 'Lead não encontrado.'", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
+    falso.programarResposta("leads", "select", { data: null, error: null });
     falso.programarRpc("mover_lead_crm", { data: null, error: null });
 
     const resultado = await moverLead({ leadId: LEAD_1, etapa: "simulacao" });
@@ -195,6 +200,7 @@ describe("moverLead — e-mails", () => {
 
   test("lê o lead ANTES do RPC e agenda os avisos em after()", async () => {
     const { falso, agendados } = preparar("criado");
+    falso.programarResposta("crm_simulacoes", "select", { data: [], error: null });
 
     const resultado = await moverLead({ leadId: LEAD_1, etapa: "simulacao", motivo: "x", motivoObs: "y" });
 
@@ -228,7 +234,8 @@ describe("moverLead — e-mails", () => {
   });
 
   test("sem a opção, o aviso ao lead não é suprimido", async () => {
-    const { agendados } = preparar("criado");
+    const { falso, agendados } = preparar("criado");
+    falso.programarResposta("crm_simulacoes", "select", { data: [], error: null });
     await moverLead({ leadId: LEAD_1, etapa: "simulacao" });
     await agendados[0]();
     const chamada = vi.mocked(dispararAvisosMudancaEtapa).mock.calls[0][0];
@@ -328,7 +335,8 @@ describe("moverLead — e-mails", () => {
   });
 
   test("falha ao agendar os avisos não faz o movimento falhar", async () => {
-    preparar("criado");
+    const { falso } = preparar("criado");
+    falso.programarResposta("crm_simulacoes", "select", { data: [], error: null });
     vi.mocked(after).mockImplementation((() => {
       throw new Error("fora do escopo");
     }) as never);

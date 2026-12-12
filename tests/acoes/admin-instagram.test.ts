@@ -163,12 +163,14 @@ describe("alternar / excluir", () => {
     falso.programarResposta("ig_automacoes", "delete", { data: [], error: null });
     expect((await excluirAutomacao(ID)).sucesso).toBe(false);
     falso.programarResposta("ig_contatos", "select", { data: { igsid: "igsid-1" }, error: null });
+    falso.programarRpc("ig_apagar_eventos_do_contato", { data: null, error: null });
     falso.programarResposta("ig_contatos", "delete", { data: [{ id: ID }], error: null });
     expect(await excluirContato(ID)).toEqual({ sucesso: true });
   });
 
   test("excluirContato apaga os eventos do webhook (por igsid) antes de apagar o contato", async () => {
     falso.programarResposta("ig_contatos", "select", { data: { igsid: "igsid-1" }, error: null });
+    falso.programarRpc("ig_apagar_eventos_do_contato", { data: null, error: null });
     falso.programarResposta("ig_contatos", "delete", { data: [{ id: ID }], error: null });
     expect(await excluirContato(ID)).toEqual({ sucesso: true });
     expect(falso.chamadasRpc).toEqual([{ nome: "ig_apagar_eventos_do_contato", params: { p_igsid: "igsid-1" } }]);

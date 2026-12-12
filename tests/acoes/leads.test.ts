@@ -21,6 +21,9 @@ function mockHeaders(valores: Record<string, string> = {}) {
 function montarAdmin() {
   const falso = criarSupabaseFalso();
   vi.mocked(createAdminClient).mockReturnValue(falso.cliente as never);
+  // Todo lead criado com sucesso carimba o consentimento de WhatsApp (leads.update, uma vez);
+  // os testes de leads-whatsapp.test.ts cobrem o carimbo em detalhe, aqui só o declaramos.
+  falso.programarPadrao("leads", "update", { data: [{ id: "lead-x" }], error: null });
   return falso;
 }
 
