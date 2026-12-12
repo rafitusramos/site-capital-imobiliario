@@ -13,6 +13,17 @@ export default defineConfig({
     globals: false,
     // Reprova teste com chamada sem resposta programada no Supabase falso.
     setupFiles: ["./tests/apoio/preparar-falso.ts"],
+    // Cobertura (npm run test:cobertura): só a lógica de servidor testável, `lib/` e as server
+    // actions. Componentes, páginas e rotas ficam de fora (cobertos pelo E2E). Os limites travam
+    // o piso medido: o objetivo é não regredir, não perseguir um número.
+    coverage: {
+      provider: "v8",
+      include: ["lib/**/*.{ts,tsx}", "app/actions/**/*.ts"],
+      // Bytes embutidos em base64 (selo, fontes do PDF): não são lógica.
+      exclude: ["**/*-asset.ts", "**/*.d.ts"],
+      reporter: ["text-summary", "json-summary"],
+      reportsDirectory: "coverage",
+    },
   },
   resolve: {
     alias: {

@@ -45,8 +45,10 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Testes unitários
-        run: npm test
+      # Mesma suíte do `npm test`, com cobertura de lib/ e app/actions/ (limites mínimos
+      # em vitest.config.ts: o job falha se a cobertura cair abaixo do piso).
+      - name: Testes unitários (com cobertura)
+        run: npm run test:cobertura
 
   auditoria:
     name: qualidade-auditoria
