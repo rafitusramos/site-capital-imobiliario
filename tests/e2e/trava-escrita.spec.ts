@@ -12,6 +12,7 @@ const ID_ACAO_FALSO = "7f".padEnd(42, "0");
 test.describe("trava de escrita do navegador", () => {
   test("Server Action disparada numa página pública é abortada antes de sair do navegador", async ({
     page,
+    baseURL,
     acoesServidor,
     bloqueios,
   }) => {
@@ -19,7 +20,7 @@ test.describe("trava de escrita do navegador", () => {
     await aguardarHidratacao(page);
     const aoServidor: string[] = [];
     page.on("requestfinished", (r) => {
-      if (r.method() === "POST") aoServidor.push(r.url());
+      if (r.method() === "POST" && r.url().startsWith(baseURL ?? "")) aoServidor.push(r.url()); // beacons de terceiros ficam de fora
     });
 
     const resultado = await page.evaluate(async (id) => {

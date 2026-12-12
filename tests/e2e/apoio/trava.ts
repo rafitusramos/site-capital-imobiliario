@@ -39,7 +39,7 @@ function proteger(api: APIRequestContext, montarCtx: () => ContextoDaTrava, bloq
   alvo[MARCA] = true;
   for (const nome of NAO_LEITURA) {
     const original = (alvo[nome] as (...a: unknown[]) => Promise<unknown>).bind(api);
-    alvo[nome] = (url: unknown, opcoes?: Record<string, unknown>) => {
+    alvo[nome] = async (url: unknown, opcoes?: Record<string, unknown>) => {
       const metodo = nome === "fetch" ? String(opcoes?.method ?? "GET") : nome.toUpperCase();
       if (typeof url !== "string") {
         throw new Error("trava de escrita: o request só aceita URL em texto (objeto Request não é inspecionável)");
