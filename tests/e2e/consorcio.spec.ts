@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./apoio/trava";
 import { LandingPage } from "./paginas/landing.page";
 import { lerJsonLd, tiposJsonLd } from "./apoio/pagina";
 import { TEXTO_CONSENTIMENTO } from "../../lib/legal";

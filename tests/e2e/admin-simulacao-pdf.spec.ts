@@ -10,7 +10,7 @@ import { abrirAdmin, abrirModalDoLead, ESTADO_ADMIN, expect, test } from "./apoi
  * (a Server Action de LEITURA que abre o modal carrega o id). Nenhum lead é criado e
  * nenhum dado real do lead é gravado no relatório. Números da simulação são fictícios.
  */
-test.use({ storageState: ESTADO_ADMIN });
+test.use({ storageState: ESTADO_ADMIN, permitir: ["acao:carregarDetalheLead", "acao:simulacaoPendenteDoLead", "simulacao-previa"] });
 test.setTimeout(120_000);
 
 const ROTA = "/api/admin/crm/simulacao/";

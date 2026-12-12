@@ -18,6 +18,8 @@ function ehProducao(baseURL: string | undefined): boolean {
 }
 
 test.describe("Instagram DM: rotas públicas recusam chamada sem credencial válida", () => {
+  test.use({ permitir: ["api-recusa-sem-credencial"] });
+
   test("GET /api/meta/webhook/ com token errado: 503 no preview, 403 na produção, sem eco do challenge", async ({ request, baseURL }) => {
     const r = await request.get(
       "/api/meta/webhook/?hub.mode=subscribe&hub.verify_token=qualquer&hub.challenge=abc123",

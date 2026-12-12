@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, requestSoLeitura, test } from "./apoio/trava";
 import { ROBOS_IA } from "@/lib/seo/robos-ia";
 
 // Somente leitura: só GET de /robots.txt, /llms.txt e das páginas listadas nele.
@@ -9,7 +9,7 @@ test.describe("robots.txt com robôs de IA", () => {
   let corpo = "";
 
   test.beforeAll(async ({ playwright, baseURL }) => {
-    const ctx = await playwright.request.newContext({ baseURL });
+    const ctx = await requestSoLeitura(playwright, baseURL);
     const r = await ctx.get("/robots.txt");
     expect(r.status()).toBe(200);
     corpo = await r.text();
@@ -51,7 +51,7 @@ test.describe("/llms.txt", () => {
   let corpo = "";
 
   test.beforeAll(async ({ playwright, baseURL }) => {
-    const ctx = await playwright.request.newContext({ baseURL });
+    const ctx = await requestSoLeitura(playwright, baseURL);
     const r = await ctx.get("/llms.txt", { maxRedirects: 0 });
     corpo = await r.text();
     await ctx.dispose();

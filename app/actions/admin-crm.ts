@@ -979,10 +979,10 @@ export async function criarTag(label: string): Promise<CriarTagResultado> {
 
 /**
  * Reatribui o responsável do lead. Sem checagem de papel aqui: quem decide
- * o que é permitido é a RLS (`leads_visiveis`) + o trigger
- * `trg_leads_atribuicao` (017_crm_funcoes_rls.sql) — um corretor pode
- * assumir um lead sem dono (null -> ele mesmo), mas não repassar nem
- * devolver o próprio; o banco é a autoridade dessa distinção (ela depende do
+ * o que é permitido é a RLS (`leads_membros_update`) + o trigger
+ * `trg_leads_atribuicao` (017_crm_funcoes_rls.sql) — lead sem dono é só do
+ * admin (043), então o corretor não assume lead livre; ele não repassa nem
+ * devolve o próprio; o banco é a autoridade dessa distinção (ela depende do
  * valor ANTIGO de corretor_id, que só o trigger enxerga), e o erro
  * `ATRIBUICAO_NAO_PERMITIDA` chega aqui como `error` para ser traduzido.
  */

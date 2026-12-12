@@ -18,6 +18,27 @@ test.describe("anônimo", () => {
     await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
   });
 
+  const ROTAS_PROTEGIDAS = [
+    "/admin/",
+    "/admin/crm/financiamento/",
+    "/admin/crm/arquivados/",
+    "/admin/posts/",
+    "/admin/imoveis/",
+    "/admin/imoveis/novo/",
+    "/admin/parametros/",
+    "/admin/instagram/",
+    "/admin/instagram/automacoes/",
+    "/admin/whatsapp/",
+  ];
+  for (const rota of ROTAS_PROTEGIDAS) {
+    test(`${rota} sem sessão redireciona para /admin/login/ e não vaza conteúdo`, async ({ page }) => {
+      await page.goto(rota);
+      await expect(page).toHaveURL(/\/admin\/login\//);
+      await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Navegação do painel administrativo" })).toHaveCount(0);
+    });
+  }
+
   test("/admin/login/?acesso=negado mostra o alerta", async ({ page }) => {
     await page.goto("/admin/login/?acesso=negado");
     await expect(page.getByRole("alert").filter({ hasText: TEXTO_NEGADO })).toBeVisible();
@@ -30,8 +51,8 @@ test.describe("anônimo", () => {
   });
 });
 
-test.describe("QA admin logado", () => {
-  test.use({ storageState: ESTADO_ADMIN });
+test.describe("QA logado", () => {
+  test.use({ storageState: ESTADO_ADMIN, permitir: ["acao:carregarDetalheLead", "acao:simulacaoPendenteDoLead"] });
 
   test("/admin/login/ redireciona para a home do admin sem laço", async ({ page }) => {
     await page.goto("/admin/login/");

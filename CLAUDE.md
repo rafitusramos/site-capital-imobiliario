@@ -38,7 +38,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 renderização.
 
 Suíte em Vitest: `npm test` — 1770 passando + 1 *expected fail*, que é intencional
-e deve continuar existindo. Migrations em `supabase/migrations/`; a última é a **042**.
+e deve continuar existindo. Migrations em `supabase/migrations/`; a última é a **043**.
 
 **Migrations são aplicadas pelo workflow `.github/workflows/migrations-supabase.yml`**:
 o merge em `Preview` roda `supabase db push` no job `aplicar` (environment
@@ -107,6 +107,7 @@ Quadro kanban em `/admin/crm/<origem>`, uma aba por origem de lead
   `exigirMembroCRM()` (`lib/admin/auth.ts`; sem perfil = `ERRO_SEM_ACESSO_CRM`, 403 na rota). O
   middleware encerra a sessão de conta sem perfil e redireciona a `/admin/login/?acesso=negado`.
   Falha ao ler o perfil não tranca ninguém: registra e segue (RLS protege).
+- **Lead sem responsável é só de admin** (migration 043). Todo lead do site nasce com `corretor_id` nulo; o corretor só enxerga e altera o que foi atribuído a ele (`eh_admin() or corretor_id = (select auth.uid())`, sem `or corretor_id is null`) em `leads_membros_*` e em todas as filhas. Quem distribui é o admin. Policy nova que herde a visibilidade do lead não pode reintroduzir `corretor_id is null` (travado em `tests/unidade/crm-sem-dono-so-admin.test.ts`).
 - Trocar um lead de etapa passa **sempre** pelo RPC `mover_lead_crm`, nunca por
   update solto. É lá que vivem o motivo obrigatório de perdido/não-qualificado
   e a concorrência otimista — e vale igual para o arrastar e para os botões do

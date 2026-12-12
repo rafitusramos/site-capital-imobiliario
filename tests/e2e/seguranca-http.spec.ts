@@ -1,4 +1,5 @@
-﻿import { expect as expectBase, test as testePublico, type APIRequestContext, type Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
+import { expect as expectBase, test as testePublico } from "./apoio/trava";
 import { appendFileSync } from "node:fs";
 import { abrirAdmin, abrirModalDoLead, ESTADO_ADMIN, test as testeAdmin } from "./apoio/admin";
 
@@ -200,7 +201,7 @@ testePublico.describe("b. CSP report-only, site público", () => {
 
 // ---------------------------------------------------------------- b. violações de CSP (admin)
 testeAdmin.describe("b. CSP report-only, admin", () => {
-  testeAdmin.use({ storageState: ESTADO_ADMIN });
+  testeAdmin.use({ storageState: ESTADO_ADMIN, permitir: ["acao:carregarDetalheLead", "acao:simulacaoPendenteDoLead"] });
   testeAdmin.setTimeout(120_000);
 
   testeAdmin.beforeEach(({}, testInfo) => {
@@ -289,7 +290,10 @@ const dadosFicticios = {
 };
 
 testeAdmin.describe("d. rota da simulação e Origin", () => {
-  testeAdmin.use({ storageState: ESTADO_ADMIN });
+  testeAdmin.use({
+    storageState: ESTADO_ADMIN,
+    permitir: ["acao:carregarDetalheLead", "acao:simulacaoPendenteDoLead", "simulacao-previa", "simulacao-recusada"],
+  });
   testeAdmin.setTimeout(120_000);
 
   testeAdmin.beforeEach(({}, testInfo) => {
@@ -341,6 +345,7 @@ testeAdmin.describe("d. rota da simulação e Origin", () => {
   });
 });
 
+testePublico.use({ permitir: ["simulacao-recusada"] });
 testePublico("d. sem sessão e com Origin de outro site: 403 (Origin antes da sessão)", async ({ request }) => {
   const resposta = await request.post(ROTA_SIM, {
     headers: { Origin: "https://evil.example" },

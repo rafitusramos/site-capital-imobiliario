@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./apoio/trava";
 
 // Somente leitura: só GET de /blog/ e dos artigos.
 // Tabela larga dentro do artigo não pode alargar a página no celular: ela rola

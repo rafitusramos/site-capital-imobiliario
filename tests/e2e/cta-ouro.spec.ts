@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { aguardarHidratacao } from "./apoio/pagina";
+import { expect, test } from "./apoio/trava";
 
 // Somente leitura: apenas navega e lê estilos computados. Nada é clicado nem enviado.
 // Botão principal (.cta) = ouro #B8904A com texto abissal #0A241C; o banner de
@@ -25,8 +26,10 @@ test.describe("banner de consentimento", () => {
   test("botão de aceitar continua jade", async ({ page }) => {
     await page.goto("/");
     const aceitar = page.locator(".consentimento-aceitar");
-    // O banner só aparece na primeira visita; contexto novo do Playwright não tem escolha gravada.
-    test.skip(!(await aceitar.isVisible()), "banner de consentimento não apareceu");
+    // O banner só aparece depois da hidratação (lê o localStorage num efeito); contexto novo do
+    // Playwright não tem escolha gravada, então ele TEM de aparecer. Avaliar antes pulava o teste por engano.
+    await aguardarHidratacao(page);
+    await expect(aceitar).toBeVisible();
     await expect(aceitar, "fundo do aceitar").toHaveCSS("background-color", JADE);
   });
 });

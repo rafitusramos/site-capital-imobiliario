@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./apoio/trava";
 import { ListagemImoveisPage } from "./paginas/listagem-imoveis.page";
 
 const SLUG_INEXISTENTE = "/imoveis/imovel-removido-qa-inexistente/";

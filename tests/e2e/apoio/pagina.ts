@@ -55,3 +55,18 @@ export async function metaContent(page: Page, seletor: string): Promise<string> 
 export async function canonicalDaPagina(page: Page): Promise<string> {
   return (await page.locator('link[rel="canonical"]').first().getAttribute("href")) ?? "";
 }
+
+/**
+ * Espera o React hidratar a página. Decisões que dependem de conteúdo ou de
+ * estado montado no cliente (`test.skip(count() === 0)`, banner de consentimento,
+ * botões que só funcionam depois da hidratação) têm de vir DEPOIS desta espera:
+ * avaliadas antes, pulam o teste por engano ou clicam no vazio.
+ * O React 19 marca a raiz hidratada com a chave `__reactContainer$...`.
+ */
+export async function aguardarHidratacao(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => Object.keys(document).some((k) => k.startsWith("__reactContainer$")),
+    undefined,
+    { timeout: 30_000 },
+  );
+}

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./apoio/trava";
 import { canonicalDaPagina } from "./apoio/pagina";
 
 /*
@@ -49,6 +49,8 @@ test.describe("WhatsApp: política de privacidade", () => {
 });
 
 test.describe("WhatsApp: rotas Meta sem segredos no preview", () => {
+  test.use({ permitir: ["api-recusa-sem-credencial"] });
+
   test("GET /api/meta/webhook/ e POST /api/meta/disparar/ respondem 503 (produção: 403/401)", async ({ request, baseURL }) => {
     const producao = /(^|\/\/)(www\.)?rtcapitalimobiliario\.com\.br/.test(baseURL ?? "");
     const w = await request.get("/api/meta/webhook/?hub.mode=subscribe&hub.verify_token=x&hub.challenge=abc");

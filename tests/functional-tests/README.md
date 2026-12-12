@@ -12,8 +12,29 @@
 > - enviar os formulários públicos de lead (criam lead real e avisam o dono por e-mail).
 >
 > Pode-se abrir diálogos e cancelar, digitar em campos e descartar, filtrar, ordenar e exportar
-> (o CSV é gerado no navegador). A fixture `tests/e2e/apoio/admin.ts` ainda aborta e registra
-> qualquer Server Action nas telas de posts, imóveis e parâmetros, como rede de proteção.
+> (o CSV é gerado no navegador e lido ali mesmo, sem gravar em disco: tem dados pessoais).
+>
+> **Trava de escrita em TODO spec (público e admin).** Todo spec importa `test`/`expect` de
+> `tests/e2e/apoio/trava.ts` (ou de `apoio/admin.ts`, que o estende); importar de `@playwright/test`
+> direto ou criar contexto à mão é barrado por `tests/unidade/e2e-trava-regras.test.ts`. A trava:
+>
+> - **aborta toda Server Action** (POST com `Next-Action`), em qualquer página, e todo não-GET em
+>   `/api/**` do site. O nome da ação é lido dos chunks do cliente (`createServerReference`); ação
+>   desconhecida é abortada (falha fechada);
+> - **embrulha o `request`** (e `page.request`/`context.request`): `post/put/patch/delete/fetch` não-GET
+>   **lançam** erro, para qualquer host;
+> - registra o que abortou em `bloqueios` e na annotation `trava-abortou` do relatório; `acoesServidor`
+>   lista as Server Actions vistas (liberadas ou não).
+>
+> Um spec só libera **leituras nomeadas**, com `test.use({ permitir: [...] })`: `acao:carregarDetalheLead`,
+> `acao:simulacaoPendenteDoLead`, `acao:urlDownloadSimulacao`, `acao:listarPublicacoes` (Server Actions que só
+> leem); `simulacao-previa` (gera o PDF, não grava); `simulacao-recusada` (rota da simulação, só com lead
+> inexistente ou corpo ilegível: o servidor tem de recusar); `api-recusa-sem-credencial` (webhook/disparador
+> Meta sem credencial); `storage-list-anonimo` (listagem do storage, leitura). Nada de escrita é liberável
+> por nome. Contexto extra: fixtures `novoContexto`/`novoRequest`; em `beforeAll`, `requestSoLeitura`.
+> Beacons de terceiros (GA, Meta) feitos pelo navegador ficam fora (não tocam o nosso banco);
+> `consentimento-analytics` os substitui por respostas vazias. A única exceção à trava é `auth.setup.ts`
+> (o login do usuário de QA).
 
 ## Fluxo
 
@@ -44,10 +65,14 @@ cp .env.e2e.local.example .env.e2e.local
 | `E2E_BASE_URL` | URL do deploy a testar, sem barra final. Obrigatória; sem ela a suíte nem inicia. |
 | `E2E_EMAIL`, `E2E_SENHA` | Usuário de QA para os specs de admin. |
 
-O usuário de QA é **dedicado**: crie-o em Supabase Auth (Authentication > Users) e peça ao dono que
-defina `profiles.role = 'admin'` (necessário para exclusão no CRM e para o botão Exportar CSV).
-**Nunca use a conta do dono.** Sem credenciais, os specs de admin ficam *skipped* com o motivo
-"sem usuário de QA (.env.e2e.local)"; se o usuário não for admin, pulam com o motivo do redirecionamento.
+O usuário de QA é **dedicado** e é **corretor** (`profiles.role = 'corretor'`), **não admin**: crie-o em
+Supabase Auth (Authentication > Users). Desde a migration 043 o corretor só enxerga os leads atribuídos
+a ele, então o dono atribui **um único lead de QA** (financiamento, com e-mail seguro) a esse usuário; os specs de CRM
+trabalham só com ele e não presumem a existência de leads reais. **Nunca use a conta do dono.**
+Sem credenciais, os specs de admin ficam *skipped* com o motivo "sem usuário de QA (.env.e2e.local)".
+Specs que exigem admin (posts, imóveis, parâmetros, exclusão de lead, Exportar CSV) **pulam com motivo
+claro** quando a conta é corretor (redirecionamento ou botão ausente), em vez de reprovar. Se a conta
+voltar a ser admin eles voltam a rodar sozinhos (e, como admin vê leads reais, a suíte continua só lendo).
 
 ## Como rodar
 
@@ -71,7 +96,11 @@ Saídas descartáveis (ignoradas pelo git): `.ultimo-html/`, `.ultimo-resultado.
 | `admin-listas` | busca, status, ordenação, aria-labels, diálogos de publicar, chips de modalidade |
 | `admin-editor` | descarte de alterações, `/admin/imoveis/novo/` por modalidade |
 | `admin-crm` | contagens, filtros na URL, Exportar CSV, modal do lead, diálogo de exclusão |
-| `admin-parametros` | hidratação, taxas, interruptores de e-mail |
+| `admin-parametros` | hidratação, taxas, interruptores de e-mail (só admin) |
+| `admin-acesso` | acesso anônimo a toda rota `/admin/*` redireciona ao login; CRM carrega com o lead de QA |
+| `trava-escrita` | prova que a trava aborta Server Action e não-GET em `/api/**`, no navegador e no `request` |
+| `consentimento-analytics` | banner de consentimento; recusar para GA/Meta, aceitar carrega o GA4; `/admin` sem tags |
+| `acessibilidade` | axe (`@axe-core/playwright`) nas páginas públicas principais, com linha de base documentada |
 
 ## Relatório de cada rodada
 
