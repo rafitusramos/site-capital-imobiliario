@@ -3,7 +3,7 @@
 -- apaga; admin ve tudo e e o unico que apaga.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(18);
 
 insert into auth.users (id, aud, role, email) values
   ('a0000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'admin@teste.local'),
@@ -14,10 +14,9 @@ insert into public.profiles (id, full_name, role) values
   ('a0000000-0000-4000-8000-000000000002', 'Corretor Um', 'corretor'),
   ('a0000000-0000-4000-8000-000000000003', 'Corretor Dois', 'corretor');
 
--- L1 = do corretor 1; L2 = sem responsavel; L3 = do corretor 2.
+-- L1 = do corretor 1; L3 = do corretor 2. Lead SEM responsavel: ver 03b (regra que muda).
 insert into public.leads (id, tipo, nome, email, telefone, corretor_id) values
   ('c0000000-0000-4000-8000-000000000001', 'financiamento', 'L1', 'l1@teste.local', '1', 'a0000000-0000-4000-8000-000000000002'),
-  ('c0000000-0000-4000-8000-000000000002', 'financiamento', 'L2', 'l2@teste.local', '2', null),
   ('c0000000-0000-4000-8000-000000000003', 'financiamento', 'L3', 'l3@teste.local', '3', 'a0000000-0000-4000-8000-000000000003');
 
 -- Corretor 1 ------------------------------------------------------------------
@@ -25,20 +24,15 @@ select set_config('request.jwt.claims',
   '{"sub":"a0000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 set local role authenticated;
 
-select is((select count(*)::int from public.leads), 2, 'corretor ve so os proprios e os sem responsavel');
+select is((select count(*)::int from public.leads), 1, 'corretor ve so os proprios (aqui nao ha lead sem responsavel)');
 select is((select count(*)::int from public.leads where id = 'c0000000-0000-4000-8000-000000000003'), 0,
   'corretor nao ve lead de outro corretor');
-select is((select count(*)::int from public.leads where id in
-  ('c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000002')), 2,
-  'corretor ve L1 (proprio) e L2 (sem responsavel)');
 select is(public.eh_admin(), false, 'corretor nao e admin');
 select is(public.eh_membro_crm(), true, 'corretor e membro do CRM');
 
 update public.leads set nome = 'L1 editado' where id = 'c0000000-0000-4000-8000-000000000001';
-update public.leads set nome = 'L2 editado' where id = 'c0000000-0000-4000-8000-000000000002';
 update public.leads set nome = 'L3 invadido' where id = 'c0000000-0000-4000-8000-000000000003';
 delete from public.leads where id = 'c0000000-0000-4000-8000-000000000001';
-delete from public.leads where id = 'c0000000-0000-4000-8000-000000000002';
 
 select lives_ok(
   $$insert into public.leads (id, tipo, nome, email, telefone, corretor_id)
@@ -58,13 +52,10 @@ reset role;
 
 select is((select nome from public.leads where id = 'c0000000-0000-4000-8000-000000000001'),
   'L1 editado', 'corretor editou o proprio lead');
-select is((select nome from public.leads where id = 'c0000000-0000-4000-8000-000000000002'),
-  'L2 editado', 'corretor editou lead sem responsavel');
 select is((select nome from public.leads where id = 'c0000000-0000-4000-8000-000000000003'),
   'L3', 'corretor nao alterou lead de outro corretor');
-select is((select count(*)::int from public.leads where id in
-  ('c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000002')), 2,
-  'corretor nao apagou nenhum lead (DELETE so admin)');
+select is((select count(*)::int from public.leads where id = 'c0000000-0000-4000-8000-000000000001'), 1,
+  'corretor nao apagou o proprio lead (DELETE so admin)');
 
 -- Admin -------------------------------------------------------------------------
 select set_config('request.jwt.claims',
@@ -72,7 +63,7 @@ select set_config('request.jwt.claims',
 set local role authenticated;
 
 select is(public.eh_admin(), true, 'admin e admin');
-select is((select count(*)::int from public.leads), 4, 'admin ve todos os leads');
+select is((select count(*)::int from public.leads), 3, 'admin ve todos os leads');
 
 update public.leads set nome = 'L3 pelo admin' where id = 'c0000000-0000-4000-8000-000000000003';
 update public.leads set corretor_id = 'a0000000-0000-4000-8000-000000000003'
