@@ -6,6 +6,14 @@
 -- next.config.ts (lib/seo/redirects-legados.ts) cobrem o que sobrar e links externos.
 -- Só update; o bloco final aborta (e reverte) se algum link antigo escapar.
 
+-- Drift de schema: `posts.rotulo` e `posts.cta_pagina` foram criadas a mao em
+-- producao, antes de as migrations existirem, e nenhuma migration as cria. Os
+-- `add column if not exists` abaixo sao no-op em producao (onde a 040 ja esta
+-- registrada e nao roda de novo) e existem so para um replay do zero (banco
+-- local de teste, pgTAP) nao falhar com `column cta_pagina does not exist`.
+alter table public.posts add column if not exists rotulo text;
+alter table public.posts add column if not exists cta_pagina text;
+
 update public.posts
 set content =
   replace(
