@@ -11,6 +11,8 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.ts"],
     globals: false,
+    // Reprova teste com chamada sem resposta programada no Supabase falso.
+    setupFiles: ["./tests/apoio/preparar-falso.ts"],
   },
   resolve: {
     alias: {
