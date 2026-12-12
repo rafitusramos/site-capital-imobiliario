@@ -482,42 +482,47 @@ describe("atualizarLead", () => {
     });
   });
 
-  test("origem sem linha existente insere (upsert manual)", async () => {
+  // Um único UPSERT atômico (PK lead_id): cobre o lead sem linha de detalhe (caso de borda 5)
+  // e o que já tem, sem a corrida do select-depois-escreve.
+  test.each([
+    ["financiamento", "lead_financiamento", { bancoSimulado: "Banco X" }, "banco_simulado", "Banco X"],
+    ["home-equity", "lead_home_equity", { finalidade: "Capital de giro" }, "finalidade", "Capital de giro"],
+    ["imoveis", "lead_imovel", { imovelDesejado: "Jabô Studio" }, "imovel_desejado", "Jabô Studio"],
+    ["consorcio", "lead_consorcio", { grupo: "G-12" }, "grupo", "G-12"],
+  ] as const)("origem de %s grava com um único upsert em %s (onConflict lead_id)", async (tipo, tabela, origem, coluna, valor) => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
-    falso.programarResposta("lead_financiamento", "select", { data: null, error: null });
-    falso.programarResposta("lead_financiamento", "insert", { data: null, error: null });
+    falso.programarResposta(tabela, "upsert", { data: [{ lead_id: LEAD_1 }], error: null });
 
-    const resultado = await atualizarLead({
-      leadId: LEAD_1,
-      tipo: "financiamento",
-      origem: { bancoSimulado: "Banco X" },
-    });
+    const resultado = await atualizarLead({ leadId: LEAD_1, tipo, origem } as never);
 
     expect(resultado).toEqual({ sucesso: true });
-    const chamada = falso.chamadas.find((c) => c.tabela === "lead_financiamento" && c.operacao === "insert");
-    expect(chamada).toBeDefined();
-    expect((chamada!.payload as Record<string, unknown>).lead_id).toBe(LEAD_1);
-    expect((chamada!.payload as Record<string, unknown>).banco_simulado).toBe("Banco X");
+    const daTabela = falso.chamadas.filter((c) => c.tabela === tabela);
+    expect(daTabela).toHaveLength(1); // nada de select antes nem insert/update depois
+    expect(daTabela[0]).toMatchObject({ operacao: "upsert", opcoes: { onConflict: "lead_id" } });
+    expect(daTabela[0].payload).toMatchObject({ lead_id: LEAD_1, [coluna]: valor });
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/crm/[origem]", "page");
   });
 
-  test("origem com linha existente atualiza em vez de inserir", async () => {
+  test("upsert da origem que devolve zero linhas não é sucesso", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
-    falso.programarResposta("lead_financiamento", "select", { data: { lead_id: LEAD_1 }, error: null });
-    falso.programarResposta("lead_financiamento", "update", { data: null, error: null });
+    falso.programarResposta("lead_financiamento", "upsert", { data: [], error: null });
 
-    const resultado = await atualizarLead({
-      leadId: LEAD_1,
-      tipo: "financiamento",
-      origem: { bancoSimulado: "Banco Y" },
-    });
+    const resultado = await atualizarLead({ leadId: LEAD_1, tipo: "financiamento", origem: { bancoSimulado: "Banco Y" } });
 
-    expect(resultado).toEqual({ sucesso: true });
-    const chamadaUpdate = falso.chamadas.find((c) => c.tabela === "lead_financiamento" && c.operacao === "update");
-    expect(chamadaUpdate).toBeDefined();
-    const chamadaInsert = falso.chamadas.find((c) => c.tabela === "lead_financiamento" && c.operacao === "insert");
-    expect(chamadaInsert).toBeUndefined();
+    expect(resultado).toEqual({ sucesso: false, erro: "Não foi possível salvar os campos específicos." });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  test("erro do banco no upsert da origem devolve a mensagem amigável", async () => {
+    const falso = montarSupabase();
+    falso.definirUsuario({ id: "user-1" });
+    falso.programarResposta("lead_financiamento", "upsert", { data: null, error: { message: "boom" } });
+
+    const resultado = await atualizarLead({ leadId: LEAD_1, tipo: "financiamento", origem: { bancoSimulado: "Banco Y" } });
+
+    expect(resultado).toEqual({ sucesso: false, erro: "Não foi possível salvar os campos específicos." });
   });
 
   test("origem inválida devolve erro sem tocar no banco", async () => {
@@ -1203,8 +1208,9 @@ describe("criarTag", () => {
   test("slug já existente devolve a tag existente sem inserir", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
+    // Busca direta pelo slug (não baixa o catálogo inteiro).
     falso.programarResposta("crm_tags", "select", {
-      data: [{ slug: "urgente", label: "Urgente", cor: "#8A3B2E", ordem: 2 }],
+      data: { slug: "urgente", label: "Urgente", cor: "#8A3B2E" },
       error: null,
     });
 
@@ -1214,22 +1220,30 @@ describe("criarTag", () => {
       sucesso: true,
       tag: { slug: "urgente", label: "Urgente", cor: "#8A3B2E" },
     });
+    expect(falso.chamadas.find((c) => c.tabela === "crm_tags")!.filtros).toContainEqual({ metodo: "eq", args: ["slug", "urgente"] });
     expect(falso.chamadas.some((c) => c.tabela === "crm_tags" && c.operacao === "insert")).toBe(false);
   });
 
   test("caminho feliz: cria a tag com ordem = maior ordem atual + 1 e revalida", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "admin-1" });
-    falso.programarResposta("crm_tags", "select", {
-      data: [{ slug: "vip", label: "VIP", cor: "#1C4633", ordem: 3 }],
-      error: null,
-    });
+    falso.programarResposta("crm_tags", "select", { data: null, error: null }); // slug livre
+    falso.programarResposta("crm_tags", "select", { data: [{ ordem: 3 }], error: null }); // maior ordem
     falso.programarResposta("crm_tags", "insert", {
       data: { slug: "parceiro", label: "Parceiro", cor: "#8A6C48" },
       error: null,
     });
 
     const resultado = await criarTag("Parceiro");
+
+    // A maior ordem vem do banco (ordenada e limitada), não de um catálogo baixado inteiro.
+    const leituraOrdem = falso.chamadas.filter((c) => c.tabela === "crm_tags" && c.operacao === "select")[1];
+    expect(leituraOrdem.filtros).toEqual(
+      expect.arrayContaining([
+        { metodo: "order", args: ["ordem", { ascending: false }] },
+        { metodo: "limit", args: [1] },
+      ]),
+    );
 
     expect(resultado).toEqual({
       sucesso: true,
@@ -1244,6 +1258,7 @@ describe("criarTag", () => {
   test("catálogo vazio: primeira tag nasce com ordem 1", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "admin-1" });
+    falso.programarResposta("crm_tags", "select", { data: null, error: null });
     falso.programarResposta("crm_tags", "select", { data: [], error: null });
     falso.programarResposta("crm_tags", "insert", {
       data: { slug: "prioridade", label: "Prioridade", cor: "#8A6C48" },
@@ -1259,6 +1274,7 @@ describe("criarTag", () => {
   test("RLS barra corretor não-admin: erro 42501 vira mensagem clara", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "corretor-1" });
+    falso.programarResposta("crm_tags", "select", { data: null, error: null });
     falso.programarResposta("crm_tags", "select", { data: [], error: null });
     falso.programarResposta("crm_tags", "insert", {
       data: null,
@@ -1268,5 +1284,19 @@ describe("criarTag", () => {
     const resultado = await criarTag("Nova tag");
 
     expect(resultado).toEqual({ sucesso: false, erro: "Só administradores podem criar tags novas." });
+  });
+
+  test("erro ao procurar o slug ou a maior ordem não insere nada", async () => {
+    for (const falhaNaSegunda of [false, true]) {
+      const falso = montarSupabase();
+      falso.definirUsuario({ id: "admin-1" });
+      if (falhaNaSegunda) falso.programarResposta("crm_tags", "select", { data: null, error: null });
+      falso.programarResposta("crm_tags", "select", { data: null, error: { message: "boom" } });
+
+      const resultado = await criarTag("Parceiro");
+
+      expect(resultado).toEqual({ sucesso: false, erro: "Não foi possível verificar as tags existentes." });
+      expect(falso.chamadas.some((c) => c.tabela === "crm_tags" && c.operacao === "insert")).toBe(false);
+    }
   });
 });

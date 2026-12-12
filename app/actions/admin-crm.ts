@@ -189,56 +189,37 @@ function inserirDetalheOrigem(supabase: SupabaseServerClient, leadId: string, en
 }
 
 /**
- * Upsert manual (checa existência, então update ou insert) na tabela de
- * detalhe — não `.upsert()`: é o mesmo padrão de reconciliação que
- * app/actions/admin-imoveis.ts já usa para coleções, e o cliente Supabase
- * falso usado nos testes (tests/apoio/supabase-falso.ts) só simula
- * select/insert/update/delete, não upsert. Necessário porque um lead criado
- * à mão pode não ter linha de detalhe ainda (docs/crm-spec.md §5, caso de
- * borda 5) — um update seco não criaria a linha na primeira edição.
+ * UPSERT atômico (`on conflict (lead_id)`) na tabela de detalhe. Um lead criado à
+ * mão pode não ter linha de detalhe ainda (docs/crm-spec.md §5, caso de borda 5) —
+ * um update seco não criaria a linha na primeira edição. `lead_id` é a PK das quatro
+ * tabelas (migration 002), então é um alvo de conflito válido. Antes isto era
+ * select-depois-escreve (duas viagens, com corrida entre duas abas e sem conferir
+ * as linhas do UPDATE); o `.select("lead_id")` devolve a linha gravada para o
+ * chamador conferir que algo foi de fato escrito.
  */
-async function upsertDetalheOrigem(supabase: SupabaseServerClient, leadId: string, entrada: DetalheEntrada) {
+function upsertDetalheOrigem(supabase: SupabaseServerClient, leadId: string, entrada: DetalheEntrada) {
+  const opcoes = { onConflict: "lead_id" };
   switch (entrada.tipo) {
-    case "financiamento": {
-      const { data: existente, error: erroSelect } = await supabase
+    case "financiamento":
+      return supabase
         .from("lead_financiamento")
-        .select("lead_id")
-        .eq("lead_id", leadId)
-        .maybeSingle();
-      if (erroSelect) return { error: erroSelect };
-      if (existente) return supabase.from("lead_financiamento").update(camposFinanciamento(entrada.dados)).eq("lead_id", leadId);
-      return supabase.from("lead_financiamento").insert({ lead_id: leadId, ...camposFinanciamento(entrada.dados) });
-    }
-    case "home-equity": {
-      const { data: existente, error: erroSelect } = await supabase
+        .upsert({ lead_id: leadId, ...camposFinanciamento(entrada.dados) }, opcoes)
+        .select("lead_id");
+    case "home-equity":
+      return supabase
         .from("lead_home_equity")
-        .select("lead_id")
-        .eq("lead_id", leadId)
-        .maybeSingle();
-      if (erroSelect) return { error: erroSelect };
-      if (existente) return supabase.from("lead_home_equity").update(camposHomeEquity(entrada.dados)).eq("lead_id", leadId);
-      return supabase.from("lead_home_equity").insert({ lead_id: leadId, ...camposHomeEquity(entrada.dados) });
-    }
-    case "imoveis": {
-      const { data: existente, error: erroSelect } = await supabase
+        .upsert({ lead_id: leadId, ...camposHomeEquity(entrada.dados) }, opcoes)
+        .select("lead_id");
+    case "imoveis":
+      return supabase
         .from("lead_imovel")
-        .select("lead_id")
-        .eq("lead_id", leadId)
-        .maybeSingle();
-      if (erroSelect) return { error: erroSelect };
-      if (existente) return supabase.from("lead_imovel").update(camposImovel(entrada.dados)).eq("lead_id", leadId);
-      return supabase.from("lead_imovel").insert({ lead_id: leadId, ...camposImovel(entrada.dados) });
-    }
-    case "consorcio": {
-      const { data: existente, error: erroSelect } = await supabase
+        .upsert({ lead_id: leadId, ...camposImovel(entrada.dados) }, opcoes)
+        .select("lead_id");
+    case "consorcio":
+      return supabase
         .from("lead_consorcio")
-        .select("lead_id")
-        .eq("lead_id", leadId)
-        .maybeSingle();
-      if (erroSelect) return { error: erroSelect };
-      if (existente) return supabase.from("lead_consorcio").update(camposConsorcio(entrada.dados)).eq("lead_id", leadId);
-      return supabase.from("lead_consorcio").insert({ lead_id: leadId, ...camposConsorcio(entrada.dados) });
-    }
+        .upsert({ lead_id: leadId, ...camposConsorcio(entrada.dados) }, opcoes)
+        .select("lead_id");
   }
 }
 
@@ -525,11 +506,18 @@ export async function atualizarLead(input: AtualizarLeadInput): Promise<AcaoResu
       return { sucesso: false, erro: parsedOrigem.error.issues[0]?.message ?? "Dados inválidos." };
     }
 
-    const { error } = await upsertDetalheOrigem(supabase, input.leadId, {
+    const { data, error } = await upsertDetalheOrigem(supabase, input.leadId, {
       tipo: input.tipo,
       dados: parsedOrigem.data,
     } as DetalheEntrada);
-    if (error) return { sucesso: false, erro: "Não foi possível salvar os campos específicos." };
+    if (error) {
+      console.error("[atualizarLead] upsert da origem:", error);
+      return { sucesso: false, erro: "Não foi possível salvar os campos específicos." };
+    }
+    // Zero linhas devolvidas = nada foi gravado (ex.: política de acesso); não é sucesso.
+    if (!data || data.length === 0) {
+      return { sucesso: false, erro: "Não foi possível salvar os campos específicos." };
+    }
   }
 
   revalidarQuadro();
@@ -937,22 +925,28 @@ export async function criarTag(label: string): Promise<CriarTagResultado> {
   const slug = slugify(parsed.data.label);
   if (!slug) return { sucesso: false, erro: "Use letras ou números no nome da tag." };
 
-  // Sem `.order()`/`.limit()` de propósito: o cliente Supabase falso dos
-  // testes (tests/apoio/supabase-falso.ts) só simula
-  // select/insert/update/delete encadeados com `eq`/`in`, e o catálogo de
-  // tags é pequeno o bastante para calcular o maior `ordem` em memória.
-  const { data: existentes, error: erroSelect } = await supabase.from("crm_tags").select("slug, label, cor, ordem");
-  if (erroSelect) return { sucesso: false, erro: "Não foi possível verificar as tags existentes." };
-
   // Slug já existente não é erro: o operador digitando "Urgente" quando
   // "urgente" já está no catálogo quer a tag que já existe, não uma
-  // duplicata rejeitada pela PK de crm_tags.
-  const existente = existentes?.find((t) => t.slug === slug);
+  // duplicata rejeitada pela PK de crm_tags. Busca direta pelo slug (PK).
+  const { data: existente, error: erroSlug } = await supabase
+    .from("crm_tags")
+    .select("slug, label, cor")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (erroSlug) return { sucesso: false, erro: "Não foi possível verificar as tags existentes." };
   if (existente) {
     return { sucesso: true, tag: { slug: existente.slug, label: existente.label, cor: existente.cor } };
   }
 
-  const maiorOrdem = existentes && existentes.length > 0 ? Math.max(...existentes.map((t) => t.ordem)) : 0;
+  // Maior `ordem` do catálogo, calculada no banco (ordenada e limitada a 1 linha) em vez de
+  // baixar o catálogo todo: o max-rows do PostgREST truncaria em silêncio um catálogo grande.
+  const { data: ultima, error: erroOrdem } = await supabase
+    .from("crm_tags")
+    .select("ordem")
+    .order("ordem", { ascending: false })
+    .limit(1);
+  if (erroOrdem) return { sucesso: false, erro: "Não foi possível verificar as tags existentes." };
+  const maiorOrdem = ultima && ultima.length > 0 ? ultima[0].ordem : 0;
 
   const { data: nova, error: erroInsert } = await supabase
     .from("crm_tags")
