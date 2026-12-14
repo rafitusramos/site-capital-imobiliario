@@ -97,7 +97,8 @@ Saídas descartáveis (ignoradas pelo git): `.ultimo-html/`, `.ultimo-resultado.
 | `admin-editor` | descarte de alterações, `/admin/imoveis/novo/` por modalidade |
 | `admin-crm` | contagens, filtros na URL, Exportar CSV, modal do lead, diálogo de exclusão |
 | `admin-parametros` | hidratação, taxas, interruptores de e-mail (só admin) |
-| `admin-acesso` | acesso anônimo a toda rota `/admin/*` redireciona ao login; CRM carrega com o lead de QA |
+| `admin-anonimo` | acesso anônimo a toda rota `/admin/*` redireciona ao login (roda sem usuário de QA) |
+| `admin-acesso` | CRM carrega com o lead de QA |
 | `trava-escrita` | prova que a trava aborta Server Action e não-GET em `/api/**`, no navegador e no `request` |
 | `consentimento-analytics` | banner de consentimento; recusar para GA/Meta, aceitar carrega o GA4; `/admin` sem tags |
 | `acessibilidade` | axe (`@axe-core/playwright`) nas páginas públicas principais, com linha de base documentada |

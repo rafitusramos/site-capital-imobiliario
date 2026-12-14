@@ -77,6 +77,10 @@ Os 138 pulos são os specs de admin sem credencial, como planejado. A trava de e
 - [x] Nenhuma exclusão confirmada, lead movido, publicação/despublicação ou formulário enviado.
 - [x] Nenhuma Server Action registrada pela fixture `acoesServidor` como disparada.
 
+## Correção feita durante a validação
+
+Os 15 testes de `admin-acesso` foram **pulados**, inclusive o bloco "anônimo" (`/admin/*` sem sessão → login), que não precisa de login: a fixture automática de `tests/e2e/apoio/admin.ts` pula o arquivo inteiro sem usuário de QA (comportamento herdado de `main`). O bloco foi movido para `tests/e2e/admin-anonimo.spec.ts`, que importa de `./apoio/trava`. Rodada só desses dois specs contra o mesmo deploy: **13 passaram**, 3 pulados (setup e "QA logado"). Na rodada completa acima, portanto, a linha `admin-acesso` passa a valer 13 aprovados a mais quando rodada com o commit novo.
+
 ## Veredito
 
 **APROVADO** — 437 passaram e 0 falharam, incluindo os specs novos (trava de escrita, consentimento/analytics, axe e admin anônimo). Os specs de admin ficam pendentes até a conta de QA ser rebaixada e o lead de QA semeado.
