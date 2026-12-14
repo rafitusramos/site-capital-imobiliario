@@ -34,3 +34,6 @@ next-env.d.ts
 /tests/functional-tests/.ultimo-html/
 /tests/functional-tests/.ultimo-resultado.json
 /tests/functional-tests/.artefatos/
+
+# Relatório do vitest --coverage
+/coverage

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./apoio/trava";
 import { canonicalDaPagina, coletarErros, lerJsonLd, metaContent } from "./apoio/pagina";
 
 const PAGINAS_FIXAS = ["/", "/financiamento/", "/home_equity/", "/blog/", "/imoveis/", "/sobre/"];

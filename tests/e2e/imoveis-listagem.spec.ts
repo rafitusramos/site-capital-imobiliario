@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { aguardarHidratacao } from "./apoio/pagina";
+import { expect, test } from "./apoio/trava";
 import { ListagemImoveisPage } from "./paginas/listagem-imoveis.page";
 
 test.describe("/imoveis/ — listagem", () => {
@@ -21,6 +22,8 @@ test.describe("/imoveis/ — listagem", () => {
 
     // Sem as duas modalidades publicadas o grupo nem é renderizado; com elas,
     // cada recorte tem de ter cards e os dois juntos têm de somar o total.
+    // A decisão só vale depois da hidratação (o filtro é de cliente).
+    await aguardarHidratacao(page);
     if ((await listagem.filtroModalidade.count()) === 0) return;
 
     const total = await listagem.cards.count();

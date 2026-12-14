@@ -29,6 +29,11 @@ function montar(
   opcoes: { upload?: { error: { message: string } | null }; insertErro?: boolean; semChave?: boolean; downloadErro?: boolean } = {},
 ) {
   const falso = criarSupabaseFalso();
+  // Respostas padrão EXPLÍCITAS do orquestrador de e-mail (registrar a tentativa, procurar
+  // agendados a cancelar: nenhum). A fila, quando o teste a usa, tem prioridade.
+  falso.programarPadrao("crm_emails", "insert", { data: null, error: null });
+  falso.programarPadrao("crm_emails", "update", { data: null, error: null });
+  falso.programarPadrao("crm_emails", "select", { data: [], error: null });
   const upload = vi.fn(async () => ({ data: {}, error: opcoes.upload?.error ?? null }));
   const remove = vi.fn(async () => ({ data: [], error: null }));
   const download = vi.fn(async () =>
@@ -137,7 +142,8 @@ describe("enviarSimulacaoAnexada", () => {
   test("lê o PDF JÁ GRAVADO do bucket (sem regerar), envia ao e-mail DO BANCO e atualiza a linha", async () => {
     const { falso, download, enviar, gerarPdf, deps } = montar();
     falso.programarResposta("crm_simulacoes", "select", { data: LINHA, error: null });
-    falso.programarResposta("crm_simulacoes", "update", { data: [{ id: SIM }], error: null });
+    falso.programarResposta("crm_simulacoes", "update", { data: [{ id: SIM }], error: null }); // trava
+    falso.programarResposta("crm_simulacoes", "update", { data: [{ id: SIM }], error: null }); // desfecho
 
     const r = await enviarSimulacaoAnexada(deps, LEAD, SIM);
 
@@ -190,7 +196,8 @@ describe("enviarSimulacaoAnexada", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { falso, enviar, deps } = montar({ downloadErro: true });
     falso.programarResposta("crm_simulacoes", "select", { data: LINHA, error: null });
-    falso.programarResposta("crm_simulacoes", "update", { data: [{ id: SIM }], error: null });
+    falso.programarResposta("crm_simulacoes", "update", { data: [{ id: SIM }], error: null }); // trava
+    falso.programarResposta("crm_simulacoes", "update", { data: [{ id: SIM }], error: null }); // libera a trava
     await expect(enviarSimulacaoAnexada(deps, LEAD, SIM)).rejects.toBeInstanceOf(ErroSimulacao);
     expect(enviar).not.toHaveBeenCalled();
     const updates = falso.chamadas.filter((c) => c.operacao === "update");
@@ -201,7 +208,8 @@ describe("enviarSimulacaoAnexada", () => {
   test("sem chave do Resend: status sem-chave e enviado_em volta a nulo (dá para tentar de novo)", async () => {
     const { falso, deps } = montar({ semChave: true });
     falso.programarResposta("crm_simulacoes", "select", { data: LINHA, error: null });
-    falso.programarResposta("crm_simulacoes", "update", { data: [{ id: SIM }], error: null });
+    falso.programarResposta("crm_simulacoes", "update", { data: [{ id: SIM }], error: null }); // trava
+    falso.programarResposta("crm_simulacoes", "update", { data: [{ id: SIM }], error: null }); // desfecho
     const r = await enviarSimulacaoAnexada(deps, LEAD, SIM);
     expect(r).toMatchObject({ emailStatus: "sem-chave" });
     const updates = falso.chamadas.filter((c) => c.operacao === "update");

@@ -10,7 +10,7 @@ import type { Database, LeadEtapaSlug, LeadTipoSlug } from "@/types/database";
  * estilo de lib/queries/admin-imoveis.ts e lib/queries/admin-posts.ts: sempre
  * createClient() (anon + cookies), nunca createAdminClient() — a RLS de
  * 017_crm_funcoes_rls.sql é quem decide o que cada papel enxerga, inclusive
- * aqui na leitura (um corretor só vê os seus leads e os sem dono).
+ * aqui na leitura (um corretor só vê os leads atribuídos a ele; os sem dono são só do admin, migration 043).
  */
 
 // ---------------------------------------------------------------------------

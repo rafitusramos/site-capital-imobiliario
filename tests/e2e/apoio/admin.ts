@@ -1,43 +1,29 @@
-import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import { aguardarHidratacao } from "./pagina";
+import { expect, test as base } from "./trava";
 
 /**
- * POLÍTICA DE SEGURANÇA (ver tests/functional-tests/README.md): todo deploy usa
- * o MESMO banco de produção. Os specs de admin são SOMENTE LEITURA: nada de
- * confirmar exclusão, mover lead, publicar/despublicar, salvar ou enviar
- * formulário. Esta fixture é a rede de proteção: nas telas de posts, imóveis e
- * parâmetros (onde toda Server Action é de escrita) qualquer POST com o header
- * `next-action` é ABORTADO e registrado; no CRM é só registrado.
+ * Specs de admin: `test` da trava de escrita (./trava) mais o pulo automático
+ * quando não há usuário de QA. A trava vale para TODO spec e está em ./trava.ts;
+ * a política (somente leitura, mesmo banco de produção) está em
+ * tests/functional-tests/README.md.
+ *
+ * O usuário de QA é CORRETOR (não admin) e só enxerga o lead de QA que lhe foi
+ * atribuído. Specs que exigem admin (posts, imóveis, parâmetros, exclusão,
+ * exportação) se pulam com motivo claro via `abrirAdmin`/`exigirAdmin`.
  */
 
 export const ESTADO_ADMIN = ".auth/admin.json";
 export const MOTIVO_SEM_QA = "sem usuário de QA (.env.e2e.local)";
+export const MOTIVO_SO_ADMIN = "exige admin; o usuário de QA é corretor";
 
-export type AcaoServidor = { url: string; bloqueada: boolean };
-
-export const test = base.extend<{ acoesServidor: AcaoServidor[] }>({
-  acoesServidor: [
-    async ({ page }, use, testInfo) => {
+export const test = base.extend<{ qaDisponivel: void }>({
+  qaDisponivel: [
+    async ({}, use, testInfo) => {
       if (!process.env.E2E_EMAIL || !process.env.E2E_SENHA) {
         testInfo.skip(true, MOTIVO_SEM_QA);
       }
-      const registradas: AcaoServidor[] = [];
-      await page.route(
-        (url) => url.pathname.startsWith("/admin"),
-        async (route) => {
-          const req = route.request();
-          if (req.method() === "POST" && "next-action" in req.headers()) {
-            const caminho = new URL(page.url()).pathname;
-            const bloqueada = /^\/admin\/(posts|imoveis|parametros)/.test(caminho);
-            registradas.push({ url: req.url(), bloqueada });
-            if (bloqueada) {
-              await route.abort("blockedbyclient");
-              return;
-            }
-          }
-          await route.continue();
-        },
-      );
-      await use(registradas);
+      await use();
     },
     { auto: true },
   ],
@@ -72,4 +58,11 @@ export async function abrirAdmin(page: Page, caminho: string): Promise<void> {
   if (!atual.startsWith(alvo)) {
     test.skip(true, `usuário de QA sem acesso a ${alvo} (não é admin?) — redirecionado para ${atual}`);
   }
+  // Decisões de skip por contagem (leads, linhas) só valem depois da hidratação.
+  await aguardarHidratacao(page);
+}
+
+/** Pula o teste quando o usuário de QA (corretor) não é admin. Chame depois de `abrirAdmin`. */
+export function exigirAdmin(temRecursoDeAdmin: boolean, recurso: string): void {
+  test.skip(!temRecursoDeAdmin, `${MOTIVO_SO_ADMIN}: ${recurso}`);
 }

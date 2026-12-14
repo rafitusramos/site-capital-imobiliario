@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
+import { expect, test } from "./apoio/trava";
 
 /**
  * PR #114: 13 redirects 308 de URLs legadas + rastreamento de links internos

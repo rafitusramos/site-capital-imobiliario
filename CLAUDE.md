@@ -37,8 +37,16 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 `content/blog/` são referência histórica do texto migrado, não fonte de
 renderização.
 
-Suíte em Vitest: `npm test` — 1770 passando + 1 *expected fail*, que é intencional
-e deve continuar existindo. Migrations em `supabase/migrations/`; a última é a **042**.
+Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2046 passando + 1 *expected fail*, que é intencional
+e deve continuar existindo. Cobertura: `npm run test:cobertura` (v8, só `lib/` e
+`app/actions/`); o CI roda este comando e **falha abaixo do piso** de `vitest.config.ts`
+(linha de base de 2026-12-12: 77,36% instruções, 75,96% ramos, 80,04% funções, 79,42% linhas;
+piso 77 / 75 / 80 / 79). Suba o piso junto com a cobertura; não baixe para um PR passar.
+O Supabase falso dos testes (`tests/apoio/supabase-falso.ts`) é **estrito**: cada chamada
+consome uma resposta programada e **chamada sem resposta falha** (inclusive se a action
+engolir o erro: `tests/apoio/preparar-falso.ts` reprova o teste no `afterEach`). Resposta que
+deve valer para várias chamadas é `programarPadrao`/`programarRpcPadrao`, explícita. Ele aceita
+`upsert`, `order` e `limit`: não contorne o fake no código de produção. Migrations em `supabase/migrations/`; a última é a **043**.
 
 **Migrations são aplicadas pelo workflow `.github/workflows/migrations-supabase.yml`**:
 o merge em `Preview` roda `supabase db push` no job `aplicar` (environment
@@ -53,6 +61,15 @@ Arquivo novo: prefixo numérico `NNN_nome.sql` seguindo a sequência e **sem
 `begin;`/`commit;`** (a CLI já abre uma transação por arquivo). SQL Editor só como
 fallback — e, se usar, registre a versão em `supabase_migrations.schema_migrations`,
 ou o próximo push tenta rodar o arquivo de novo.
+
+### Testes de banco (pgTAP)
+`supabase/tests/*.sql` (RLS, grants, `mover_lead_crm`, SLA/lembretes, arquivamento, rate limit,
+endurecimento da 042), um arquivo por tema, cada um em `begin; ... rollback;`. O job `banco`
+(`qualidade-banco`, `.github/workflows/qualidade.yml`) sobe um Supabase **local e descartável**
+no runner (`supabase start`, que reaplica as migrations do zero) e roda `supabase test db`.
+**Nunca toca produção**: sem secrets, sem `--linked`, sem `--db-url`. Localmente exige Docker;
+sem ele, valide pelo CI. `03b_crm_leads_sem_responsavel.sql` guarda a regra de lead sem
+responsável (043: só admin vê, edita e distribui; o corretor vê 0 e não assume).
 
 ### CRM
 Quadro kanban em `/admin/crm/<origem>`, uma aba por origem de lead
@@ -107,6 +124,7 @@ Quadro kanban em `/admin/crm/<origem>`, uma aba por origem de lead
   `exigirMembroCRM()` (`lib/admin/auth.ts`; sem perfil = `ERRO_SEM_ACESSO_CRM`, 403 na rota). O
   middleware encerra a sessão de conta sem perfil e redireciona a `/admin/login/?acesso=negado`.
   Falha ao ler o perfil não tranca ninguém: registra e segue (RLS protege).
+- **Lead sem responsável é só de admin** (migration 043). Todo lead do site nasce com `corretor_id` nulo; o corretor só enxerga e altera o que foi atribuído a ele (`eh_admin() or corretor_id = (select auth.uid())`, sem `or corretor_id is null`) em `leads_membros_*` e em todas as filhas. Quem distribui é o admin. Policy nova que herde a visibilidade do lead não pode reintroduzir `corretor_id is null` (travado em `tests/unidade/crm-sem-dono-so-admin.test.ts`).
 - Trocar um lead de etapa passa **sempre** pelo RPC `mover_lead_crm`, nunca por
   update solto. É lá que vivem o motivo obrigatório de perdido/não-qualificado
   e a concorrência otimista — e vale igual para o arrastar e para os botões do
@@ -660,6 +678,11 @@ Financiamento, Home Equity, Consórcio, Imóveis.
   servidor: sem ele o `aria-describedby` dos itens vem de um contador de módulo
   que diverge entre servidor e cliente e quebra a hidratação.
 - Build da Vercel quebrou em `next/font/google` (`Cannot read properties of null (reading '1')`): o Google passou a devolver URLs de fonte sem extensão às máquinas de build. Por isso as fontes são locais. Peso novo exige baixar o woff2 `latin` para `app/fonts/arquivos/` e declarar em `app/fonts/index.ts` — nunca volte ao `next/font/google`.
+- **Replay do zero das migrations.** `posts.rotulo` e `posts.cta_pagina` foram criadas à mão em
+  produção, antes das migrations, e nenhuma migration as criava: a 040 quebrava num banco novo
+  (`column cta_pagina does not exist`). A 040 ganhou `add column if not exists` das duas (no-op em
+  produção, onde ela já está registrada). Objeto criado à mão em produção sem migration quebra o
+  job `qualidade-banco`: ponha a migration, não só o SQL Editor.
 - Estas quatro decisões de estrutura **parecem** desvio da convenção do Next e
   não são — não as "conserte":
   1. **Não existe `app/layout.tsx`.** São dois root layouts,

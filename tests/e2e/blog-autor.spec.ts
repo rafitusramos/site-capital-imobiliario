@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
+import { expect, requestSoLeitura, test } from "./apoio/trava";
 import { abrirAdmin, ESTADO_ADMIN, MOTIVO_SEM_QA, test as testeAdmin } from "./apoio/admin";
 import { lerJsonLd } from "./apoio/pagina";
 
@@ -47,7 +48,7 @@ test.describe("autor visível no artigo", () => {
 
   test.beforeAll(async ({ playwright, baseURL }) => {
     mkdirSync(PASTA, { recursive: true });
-    const ctx = await playwright.request.newContext({ baseURL });
+    const ctx = await requestSoLeitura(playwright, baseURL);
     slugs = await slugsDoBlog(ctx);
     await ctx.dispose();
     expect(slugs.length, "artigos listados em /blog/").toBeGreaterThan(0);
@@ -145,8 +146,8 @@ test.describe("autor visível no artigo", () => {
     expect(conferidos).toBeGreaterThanOrEqual(3);
   });
 
-  test("layout: sem rolagem horizontal em 360x740 e caixa cabe na largura", async ({ browser, baseURL }) => {
-    const ctx = await browser.newContext({ baseURL, viewport: { width: 360, height: 740 }, locale: "pt-BR" });
+  test("layout: sem rolagem horizontal em 360x740 e caixa cabe na largura", async ({ novoContexto }) => {
+    const ctx = await novoContexto({ viewport: { width: 360, height: 740 }, locale: "pt-BR" });
     const page = await ctx.newPage();
     await page.goto(`/blog/${slug}/`);
     const caixa = page.locator("aside.caixa-autor");

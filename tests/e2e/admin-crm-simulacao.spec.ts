@@ -11,7 +11,7 @@ import { abrirAdmin, abrirModalDoLead, ESTADO_ADMIN, expect, test } from "./apoi
  * A prévia só é pedida na rota com leadId inexistente (404 antes de gerar PDF).
  * Nenhum dado, nome ou protocolo de lead real entra nestes specs.
  */
-test.use({ storageState: ESTADO_ADMIN });
+test.use({ storageState: ESTADO_ADMIN, permitir: ["acao:carregarDetalheLead", "acao:simulacaoPendenteDoLead", "simulacao-recusada"] });
 
 const ROTA = "/api/admin/crm/simulacao/";
 const LEAD_INEXISTENTE = "00000000-0000-4000-8000-000000000000";
