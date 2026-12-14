@@ -387,6 +387,7 @@ describe("uploadImagemImovel", () => {
   test("sucesso devolve a publicUrl no bucket imovel-images, marcada com o selo", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
+    falso.programarUpload("imovel-images-originais", { data: { path: "orig.jpg" }, error: null });
     falso.programarUpload("imovel-images", { data: { path: "xyz.webp" }, error: null });
     falso.programarPublicUrl("imovel-images", "https://cdn.example.com/imovel-images/xyz.webp");
     const fd = new FormData();
@@ -428,6 +429,8 @@ describe("uploadImagemImovel", () => {
   test("arquivo que não decodifica como imagem devolve erro de processamento", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
+    // O original sobe antes do selo; só o publicado (marcado) nunca chega a subir.
+    falso.programarUpload("imovel-images-originais", { data: { path: "orig.jpg" }, error: null });
     const fd = new FormData();
     fd.set("arquivo", arquivo("foto.jpg", "isso não é um jpeg de verdade", "image/jpeg"));
 
@@ -537,6 +540,7 @@ describe("coleções — validação", () => {
   test("o array enviado à RPC é o validado (ids preservados, vazio vira null)", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
+    falso.programarRpc("salvar_imovel_imagens", { data: null, error: null });
 
     await salvarImagens(UUID_IMOVEL, "residencial-jardim", [
       { id: IMG_2, url: "/a.jpg", ambiente: "", grupo: "empreendimento", ordem: 0, destaque: false },
@@ -642,6 +646,8 @@ describe("permissão de administrador e integridade (conteúdo geral)", () => {
   test("extensão do original vem do MIME, não do nome do arquivo", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
+    falso.programarUpload("imovel-images-originais", { data: { path: "orig.jpg" }, error: null });
+    falso.programarUpload("imovel-images", { data: { path: "marcada.webp" }, error: null });
     const fd = new FormData();
     fd.set("arquivo", await arquivoJpegValido("foto.php"));
 

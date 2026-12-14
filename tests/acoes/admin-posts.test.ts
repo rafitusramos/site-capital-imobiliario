@@ -612,6 +612,7 @@ describe("integridade", () => {
   test("capa usa extensão derivada do MIME, não do nome do arquivo", async () => {
     const falso = montarSupabase();
     falso.definirUsuario({ id: "user-1" });
+    falso.programarUpload("blog-images", { data: { path: "capa.png" }, error: null });
     const fd = new FormData();
     fd.set("arquivo", arquivo("capa.php", "conteudo", "image/png"));
 

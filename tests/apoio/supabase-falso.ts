@@ -4,9 +4,17 @@ import { vi } from "vitest";
  * Builder de client Supabase falso para os testes de server actions
  * (tests/acoes/*). Não é um ORM completo — cobre só os encadeamentos que o
  * código de produção de fato usa: from().select().eq().single()/maybeSingle(),
- * from().insert().select().single(), from().update().eq(),
- * from().delete().eq()/.in(), rpc(), auth.getUser()/signOut(),
+ * from().insert().select().single(), from().update().eq(), from().upsert().select(),
+ * from().delete().eq()/.in(), .order()/.limit(), rpc(), auth.getUser()/signOut(),
  * storage.from().upload()/.getPublicUrl().
+ *
+ * ESTRITO: cada chamada consome UMA resposta programada (FIFO). Chamada sem
+ * resposta na fila FALHA: lança e fica registrada em `inesperadas`, e o afterEach
+ * de tests/apoio/preparar-falso.ts reprova o teste mesmo que a action engula a
+ * exceção. Antes, o fake devolvia `{ data: null, error: null }` para tabela nunca
+ * programada e repetia a última resposta da fila para sempre — isso escondia
+ * consultas a mais. Quando a repetição for mesmo o desejado, use `programarPadrao`/
+ * `programarRpcPadrao` (explícito; vale só para o que a fila não cobrir).
  *
  * Uso típico num teste:
  *   const falso = criarSupabaseFalso();
@@ -19,7 +27,7 @@ import { vi } from "vitest";
 
 export type RespostaFalsa<T = unknown> = { data: T; error: unknown };
 
-export type Operacao = "select" | "insert" | "update" | "delete";
+export type Operacao = "select" | "insert" | "update" | "upsert" | "delete";
 
 export interface Filtro {
   metodo: string;
@@ -29,8 +37,10 @@ export interface Filtro {
 export interface ChamadaRegistrada {
   tabela: string;
   operacao: Operacao | null;
-  /** Payload de insert/update, quando houver. */
+  /** Payload de insert/update/upsert, quando houver. */
   payload?: unknown;
+  /** Opções do upsert (ex.: `{ onConflict: "lead_id" }`), quando houver. */
+  opcoes?: unknown;
   filtros: Filtro[];
 }
 
@@ -49,10 +59,16 @@ function chaveTabela(tabela: string, operacao: Operacao) {
   return `${tabela}:${operacao}`;
 }
 
-/** Tira o próximo item de uma fila (FIFO), mas repete o último se a fila só tiver um item. */
-function consumirFila<T>(fila: T[] | undefined, padrao: T): T {
-  if (!fila || fila.length === 0) return padrao;
-  return fila.length > 1 ? (fila.shift() as T) : fila[0];
+/** Registro dos fakes criados no teste corrente, para o afterEach conferir `inesperadas`. */
+const falsosCriados: Array<{ inesperadas: string[] }> = [];
+
+/** Lança se algum fake recebeu chamada sem resposta programada (mesmo que a action tenha engolido o erro). */
+export function verificarChamadasInesperadas() {
+  const todas = falsosCriados.flatMap((f) => f.inesperadas);
+  falsosCriados.length = 0;
+  if (todas.length > 0) {
+    throw new Error(`Supabase falso recebeu chamada sem resposta programada: ${[...new Set(todas)].join("; ")}`);
+  }
 }
 
 export function criarSupabaseFalso() {
@@ -64,8 +80,25 @@ export function criarSupabaseFalso() {
   const respostasRpc = new Map<string, RespostaFalsa[]>();
   const respostasUpload = new Map<string, RespostaFalsa[]>();
   const respostasPublicUrl = new Map<string, string>();
+  // Respostas explícitas "para qualquer número de chamadas" (ver programarPadrao).
+  const padroesTabela = new Map<string, RespostaFalsa>();
+  const padroesRpc = new Map<string, RespostaFalsa>();
+  const inesperadas: string[] = [];
+  falsosCriados.push({ inesperadas });
 
-  const RESPOSTA_PADRAO: RespostaFalsa = { data: null, error: null };
+  const RESPOSTA_SEM_OPERACAO: RespostaFalsa = { data: null, error: null };
+
+  /** Próxima resposta da fila; sem ela, o padrão explícito; sem nenhum dos dois, falha. */
+  function consumir(
+    fila: RespostaFalsa[] | undefined,
+    padrao: RespostaFalsa | undefined,
+    descricao: string,
+  ): RespostaFalsa {
+    if (fila && fila.length > 0) return fila.shift() as RespostaFalsa;
+    if (padrao) return padrao;
+    inesperadas.push(descricao);
+    throw new Error(`Supabase falso: chamada sem resposta programada (${descricao}). Programe a resposta no teste.`);
+  }
 
   let usuarioAtual: { id: string; [chave: string]: unknown } | null = null;
   // Papel devolvido por `profiles.select` quando o teste não programou resposta
@@ -79,10 +112,19 @@ export function criarSupabaseFalso() {
     respostasTabela.set(chave, fila);
   }
 
+  /** Resposta para TODA chamada que a fila não cobrir (uso explícito e raro). */
+  function programarPadrao(tabela: string, operacao: Operacao, resposta: RespostaFalsa) {
+    padroesTabela.set(chaveTabela(tabela, operacao), resposta);
+  }
+
   function programarRpc(nome: string, resposta: RespostaFalsa) {
     const fila = respostasRpc.get(nome) ?? [];
     fila.push(resposta);
     respostasRpc.set(nome, fila);
+  }
+
+  function programarRpcPadrao(nome: string, resposta: RespostaFalsa) {
+    padroesRpc.set(nome, resposta);
   }
 
   function programarUpload(bucket: string, resposta: RespostaFalsa) {
@@ -107,7 +149,8 @@ export function criarSupabaseFalso() {
   function criarThenable(obter: () => RespostaFalsa) {
     return {
       then(resolve: (valor: RespostaFalsa) => unknown, reject?: (erro: unknown) => unknown) {
-        return Promise.resolve(obter()).then(resolve, reject);
+        // `.then(obter)` transforma a exceção de "chamada sem resposta" em rejeição.
+        return Promise.resolve().then(obter).then(resolve, reject);
       },
     };
   }
@@ -115,23 +158,24 @@ export function criarSupabaseFalso() {
   function criarQueryBuilder(tabela: string) {
     let operacao: Operacao | null = null;
     let payload: unknown;
+    let opcoes: unknown;
     const filtros: Filtro[] = [];
     let registrada = false;
 
     function registrar() {
       if (registrada) return;
       registrada = true;
-      chamadas.push({ tabela, operacao, payload, filtros: [...filtros] });
+      chamadas.push({ tabela, operacao, payload, opcoes, filtros: [...filtros] });
     }
 
     function resposta(): RespostaFalsa {
       registrar();
-      if (!operacao) return RESPOSTA_PADRAO;
+      if (!operacao) return RESPOSTA_SEM_OPERACAO;
       const chave = chaveTabela(tabela, operacao);
       if (tabela === "profiles" && operacao === "select" && !respostasTabela.get(chave)?.length) {
         return { data: papelAtual ? { role: papelAtual } : null, error: null };
       }
-      return consumirFila(respostasTabela.get(chave), RESPOSTA_PADRAO);
+      return consumir(respostasTabela.get(chave), padroesTabela.get(chave), `${tabela}.${operacao}`);
     }
 
     const builder: Record<string, unknown> = {
@@ -148,6 +192,12 @@ export function criarSupabaseFalso() {
       update: vi.fn((valores: unknown) => {
         operacao = "update";
         payload = valores;
+        return builder;
+      }),
+      upsert: vi.fn((valores: unknown, opcoesUpsert?: unknown) => {
+        operacao = "upsert";
+        payload = valores;
+        opcoes = opcoesUpsert;
         return builder;
       }),
       delete: vi.fn(() => {
@@ -183,7 +233,7 @@ export function criarSupabaseFalso() {
       single: vi.fn(() => criarThenable(resposta)),
       maybeSingle: vi.fn(() => criarThenable(resposta)),
       then(resolve: (valor: RespostaFalsa) => unknown, reject?: (erro: unknown) => unknown) {
-        return Promise.resolve(resposta()).then(resolve, reject);
+        return Promise.resolve().then(resposta).then(resolve, reject);
       },
     };
 
@@ -195,7 +245,7 @@ export function criarSupabaseFalso() {
 
     rpc: vi.fn((nome: string, params: unknown) => {
       chamadasRpc.push({ nome, params });
-      return criarThenable(() => consumirFila(respostasRpc.get(nome), RESPOSTA_PADRAO));
+      return criarThenable(() => consumir(respostasRpc.get(nome), padroesRpc.get(nome), `rpc ${nome}`));
     }),
 
     auth: {
@@ -207,7 +257,7 @@ export function criarSupabaseFalso() {
       from: vi.fn((bucket: string) => ({
         upload: vi.fn(async (...args: unknown[]) => {
           chamadasStorage.push({ bucket, metodo: "upload", args });
-          return consumirFila(respostasUpload.get(bucket), RESPOSTA_PADRAO);
+          return consumir(respostasUpload.get(bucket), undefined, `storage ${bucket}.upload`);
         }),
         getPublicUrl: vi.fn((...args: unknown[]) => {
           chamadasStorage.push({ bucket, metodo: "getPublicUrl", args });
@@ -223,8 +273,11 @@ export function criarSupabaseFalso() {
     chamadas,
     chamadasRpc,
     chamadasStorage,
+    inesperadas,
     programarResposta,
+    programarPadrao,
     programarRpc,
+    programarRpcPadrao,
     programarUpload,
     programarPublicUrl,
     definirUsuario,

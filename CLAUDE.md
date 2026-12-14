@@ -37,8 +37,16 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 `content/blog/` são referência histórica do texto migrado, não fonte de
 renderização.
 
-Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 1770 passando + 1 *expected fail*, que é intencional
-e deve continuar existindo. Migrations em `supabase/migrations/`; a última é a **042**.
+Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2046 passando + 1 *expected fail*, que é intencional
+e deve continuar existindo. Cobertura: `npm run test:cobertura` (v8, só `lib/` e
+`app/actions/`); o CI roda este comando e **falha abaixo do piso** de `vitest.config.ts`
+(linha de base de 2026-12-12: 77,36% instruções, 75,96% ramos, 80,04% funções, 79,42% linhas;
+piso 77 / 75 / 80 / 79). Suba o piso junto com a cobertura; não baixe para um PR passar.
+O Supabase falso dos testes (`tests/apoio/supabase-falso.ts`) é **estrito**: cada chamada
+consome uma resposta programada e **chamada sem resposta falha** (inclusive se a action
+engolir o erro: `tests/apoio/preparar-falso.ts` reprova o teste no `afterEach`). Resposta que
+deve valer para várias chamadas é `programarPadrao`/`programarRpcPadrao`, explícita. Ele aceita
+`upsert`, `order` e `limit`: não contorne o fake no código de produção. Migrations em `supabase/migrations/`; a última é a **042**.
 
 **Migrations são aplicadas pelo workflow `.github/workflows/migrations-supabase.yml`**:
 o merge em `Preview` roda `supabase db push` no job `aplicar` (environment
