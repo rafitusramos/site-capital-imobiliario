@@ -8,6 +8,13 @@
 # Supabase e, como preview e produção usam o MESMO banco, leria o banco de
 # produção em tempo de build. Duplicaria a Vercel sem ganho.
 #
+# Job `banco` (qualidade-banco): testes de banco com pgTAP (`supabase/tests/*.sql`).
+# Sobe um Supabase LOCAL e descartável dentro do runner (Docker, `supabase start`),
+# que reaplica todas as migrations do zero, e roda `supabase test db` contra ele.
+# É seguro: não usa `--linked`, `--db-url` nem SUPABASE_DB_PASSWORD, não lê nenhum
+# secret e não abre conexão com o projeto de produção (que Preview e main
+# compartilham). O banco some junto com o runner.
+#
 # Sem secrets neste workflow. Actions fixadas por SHA (o comentário traz a versão).
 name: Qualidade
 
@@ -68,3 +75,24 @@ jobs:
       # next 15.5.x, que só o Next 16 troca.
       - name: npm audit
         run: node .github/scripts/auditoria-dependencias.mjs
+
+  banco:
+    name: qualidade-banco
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Mesma versão da CLI do workflow de migrations, para o ambiente local
+      # espelhar o que aplica em produção.
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+        with:
+          version: 2.122.1
+
+      # Só o necessário para o banco: sem Studio, Realtime, Edge Runtime etc.
+      # Os containers ficam só neste runner; nada aponta para a nuvem.
+      - name: Subir o Supabase local (reaplica as migrations do zero)
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit,realtime
+
+      - name: Testes de banco (pgTAP)
+        run: supabase test db
