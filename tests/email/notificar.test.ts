@@ -21,6 +21,12 @@ const LEAD = {
 
 function montar(opcoes: { semChave?: boolean } = {}) {
   const falso = criarSupabaseFalso();
+  // Respostas padrão EXPLÍCITAS do que o orquestrador faz em toda chamada: registrar a
+  // tentativa (insert), marcar cancelado (update) e procurar agendados (select, nenhum).
+  // Quem precisa de outra coisa programa na fila, que tem prioridade.
+  falso.programarPadrao("crm_emails", "insert", { data: null, error: null });
+  falso.programarPadrao("crm_emails", "update", { data: null, error: null });
+  falso.programarPadrao("crm_emails", "select", { data: [], error: null });
   const enviar = vi.fn(async (e: { para: string; texto?: string }) =>
     opcoes.semChave
       ? ({ enviado: false, motivo: "sem-chave" } as const)

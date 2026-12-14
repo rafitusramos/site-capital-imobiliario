@@ -21,6 +21,9 @@ function mockHeaders(valores: Record<string, string> = {}) {
 function montarAdmin() {
   const falso = criarSupabaseFalso();
   vi.mocked(createAdminClient).mockReturnValue(falso.cliente as never);
+  // Todo lead criado com sucesso carimba o consentimento de WhatsApp (leads.update, uma vez);
+  // os testes de leads-whatsapp.test.ts cobrem o carimbo em detalhe, aqui só o declaramos.
+  falso.programarPadrao("leads", "update", { data: [{ id: "lead-x" }], error: null });
   return falso;
 }
 
@@ -576,7 +579,7 @@ describe("criarLead — e-mails", () => {
 
     expect(resultado).toEqual({ sucesso: true, protocolo: "FIN-0001" });
     expect(dispararAvisosNovoLead).not.toHaveBeenCalled();
-    expect(agendados).toHaveLength(1);
+    expect(agendados).toHaveLength(2); // e-mails + WhatsApp (o carimbo de consentimento gravou)
 
     await agendados[0]();
     expect(dispararAvisosNovoLead).toHaveBeenCalledWith(

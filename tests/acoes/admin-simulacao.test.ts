@@ -5,6 +5,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { ERRO_SEM_ACESSO_CRM } from "@/lib/admin/auth";
 import * as modulo from "@/app/actions/admin-simulacao";
 import { simulacaoPendenteDoLead, urlDownloadSimulacao } from "@/app/actions/admin-simulacao";
@@ -84,6 +85,85 @@ describe("simulacaoPendenteDoLead", () => {
     falso.programarResposta("crm_simulacoes", "select", { data: null, error: { message: "boom" } });
     expect(await simulacaoPendenteDoLead(LEAD)).toEqual({ sucesso: true, simulacao: null });
     expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+});
+
+describe("urlDownloadSimulacao", () => {
+  const SIM = "22222222-2222-4222-8222-222222222222";
+  const LINHA = { storage_path: `${LEAD}/x.pdf`, lead_id: LEAD };
+
+  function assinador(resposta: { data: { signedUrl: string } | null; error: unknown } | Error) {
+    const createSignedUrl = vi.fn(async () => {
+      if (resposta instanceof Error) throw resposta;
+      return resposta;
+    });
+    const from = vi.fn(() => ({ createSignedUrl }));
+    vi.mocked(createAdminClient).mockReturnValue({ storage: { from } } as never);
+    return { createSignedUrl, from };
+  }
+
+  test("sem sessão devolve erro de sessão", async () => {
+    montar().definirUsuario(null);
+    expect(await urlDownloadSimulacao(SIM)).toMatchObject({ sucesso: false });
+    expect(createAdminClient).not.toHaveBeenCalled();
+  });
+
+  test("id que não é uuid é recusado sem consultar o banco nem assinar", async () => {
+    const falso = montar();
+    expect(await urlDownloadSimulacao("x")).toEqual({ sucesso: false, erro: "Simulação inválida." });
+    expect(falso.chamadas.filter((c) => c.tabela !== "profiles")).toEqual([]);
+    expect(createAdminClient).not.toHaveBeenCalled();
+  });
+
+  test("assina o PDF do bucket privado por 60 s, com o protocolo no nome do download", async () => {
+    const falso = montar();
+    falso.programarResposta("crm_simulacoes", "select", { data: LINHA, error: null });
+    falso.programarResposta("leads", "select", { data: { protocolo: "RT-2026-0042" }, error: null });
+    const { createSignedUrl, from } = assinador({ data: { signedUrl: "https://x.supabase.co/assinada" }, error: null });
+
+    expect(await urlDownloadSimulacao(SIM)).toEqual({ sucesso: true, url: "https://x.supabase.co/assinada" });
+
+    expect(from).toHaveBeenCalledWith("crm-simulacoes");
+    expect(createSignedUrl).toHaveBeenCalledWith(LINHA.storage_path, 60, { download: "Simulacao-RT-RT-2026-0042.pdf" });
+    // A linha é lida com o cliente de cookies (a RLS decide), filtrando pelo id pedido.
+    expect(falso.chamadas.find((c) => c.tabela === "crm_simulacoes")!.filtros).toContainEqual({ metodo: "eq", args: ["id", SIM] });
+  });
+
+  test("lead sem protocolo: baixa com o nome do arquivo gravado", async () => {
+    const falso = montar();
+    falso.programarResposta("crm_simulacoes", "select", { data: LINHA, error: null });
+    falso.programarResposta("leads", "select", { data: { protocolo: null }, error: null });
+    const { createSignedUrl } = assinador({ data: { signedUrl: "https://x/u" }, error: null });
+    await urlDownloadSimulacao(SIM);
+    expect(createSignedUrl).toHaveBeenCalledWith(LINHA.storage_path, 60, { download: true });
+  });
+
+  test("simulação que a RLS não mostra (ou inexistente) responde 'não encontrada' e não assina", async () => {
+    const falso = montar();
+    falso.programarResposta("crm_simulacoes", "select", { data: null, error: null });
+    expect(await urlDownloadSimulacao(SIM)).toEqual({ sucesso: false, erro: "Simulação não encontrada." });
+    expect(createAdminClient).not.toHaveBeenCalled();
+  });
+
+  test("erro ao ler a simulação: mensagem amigável e console.error", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    montar().programarResposta("crm_simulacoes", "select", { data: null, error: { message: "boom" } });
+    expect(await urlDownloadSimulacao(SIM)).toEqual({ sucesso: false, erro: "Não foi possível localizar a simulação." });
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  test("falha ao assinar (erro ou exceção) vira mensagem amigável, registrada", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const resposta of [{ data: null, error: { message: "Object not found" } }, new Error("sem chave de serviço")]) {
+      const falso = montar();
+      falso.programarResposta("crm_simulacoes", "select", { data: LINHA, error: null });
+      falso.programarResposta("leads", "select", { data: { protocolo: "RT-1" }, error: null });
+      assinador(resposta);
+      expect(await urlDownloadSimulacao(SIM)).toEqual({ sucesso: false, erro: "Não foi possível gerar o link do PDF." });
+    }
+    expect(log).toHaveBeenCalledTimes(2);
     log.mockRestore();
   });
 });
