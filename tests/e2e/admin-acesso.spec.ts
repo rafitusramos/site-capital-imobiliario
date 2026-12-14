@@ -1,37 +1,16 @@
 import { abrirAdmin, abrirModalDoLead, ESTADO_ADMIN, expect, test } from "./apoio/admin";
 
 /*
- * SOMENTE LEITURA (PR #111, acesso do CRM só para membros). Só navega, abre o
+ * SOMENTE LEITURA (PR #111, acesso do CRM só para membros). O bloco anônimo
+ * está em admin-anonimo.spec.ts (roda sem usuário de QA). Só navega, abre o
  * modal e fecha. A migration 039 NÃO é exercitada aqui: o preview fala com o
  * banco de produção sem ela. "Usuário sem perfil" não é testável ponta a ponta
  * (não se cria conta); fica coberto por tests/unidade/middleware-sessao.test.ts
  * e tests/acoes/*.
  */
-const TEXTO_NEGADO = /Sua conta não tem acesso ao painel/;
 
-test.describe("anônimo", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
-
-  test("/admin/crm/ redireciona para /admin/login/", async ({ page }) => {
-    await page.goto("/admin/crm/");
-    await expect(page).toHaveURL(/\/admin\/login\//);
-    await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
-  });
-
-  test("/admin/login/?acesso=negado mostra o alerta", async ({ page }) => {
-    await page.goto("/admin/login/?acesso=negado");
-    await expect(page.getByRole("alert").filter({ hasText: TEXTO_NEGADO })).toBeVisible();
-  });
-
-  test("/admin/login/ simples não mostra alerta", async ({ page }) => {
-    await page.goto("/admin/login/");
-    await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
-    await expect(page.getByText(TEXTO_NEGADO)).toHaveCount(0);
-  });
-});
-
-test.describe("QA admin logado", () => {
-  test.use({ storageState: ESTADO_ADMIN });
+test.describe("QA logado", () => {
+  test.use({ storageState: ESTADO_ADMIN, permitir: ["acao:carregarDetalheLead", "acao:simulacaoPendenteDoLead"] });
 
   test("/admin/login/ redireciona para a home do admin sem laço", async ({ page }) => {
     await page.goto("/admin/login/");

@@ -14,7 +14,7 @@ insert into public.profiles (id, full_name, role) values
   ('a0000000-0000-4000-8000-000000000002', 'Corretor Um', 'corretor'),
   ('a0000000-0000-4000-8000-000000000003', 'Corretor Dois', 'corretor');
 
--- L1 = do corretor 1; L3 = do corretor 2. Lead SEM responsavel: ver 03b (regra que muda).
+-- L1 = do corretor 1; L3 = do corretor 2. Lead SEM responsavel: ver 03b (so admin, 043).
 insert into public.leads (id, tipo, nome, email, telefone, corretor_id) values
   ('c0000000-0000-4000-8000-000000000001', 'financiamento', 'L1', 'l1@teste.local', '1', 'a0000000-0000-4000-8000-000000000002'),
   ('c0000000-0000-4000-8000-000000000003', 'financiamento', 'L3', 'l3@teste.local', '3', 'a0000000-0000-4000-8000-000000000003');

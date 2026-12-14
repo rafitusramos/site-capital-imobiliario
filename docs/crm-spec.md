@@ -558,6 +558,8 @@ create policy "leads_visiveis" on public.leads for all
   using (public.eh_admin() or corretor_id = auth.uid() or corretor_id is null);
 ```
 
+> **Atualizado pela migration 043:** lead sem responsável (`corretor_id is null`) é visível e editável **só por admin**; o predicado vigente de corretor é `eh_admin() or corretor_id = auth.uid()`, sem `or corretor_id is null`, em `leads_membros_*` e em todas as filhas. O texto "Lead sem responsável fica visível para todos" acima é histórico (017). O admin distribui o lead; o corretor só enxerga o que foi atribuído a ele.
+>
 > **Atualizado pela migration 039:** `leads_visiveis` foi substituída por
 > `leads_membros_select|insert|update` (`eh_membro_crm() and` o predicado acima)
 > e `leads_admin_delete` (`eh_admin()`, só admin apaga). Toda policy do CRM é
@@ -578,7 +580,7 @@ igualmente válidas — a diferença está na linha *antiga*. O trigger
 
 | Transição de `corretor_id` | Corretor | Admin |
 |---|---|---|
-| `null` → ele mesmo (assumir lead livre) | permitido | permitido |
+| `null` → ele mesmo (assumir lead livre) | inalcançável para corretor desde a 043 (não enxerga lead sem dono) | permitido |
 | ele mesmo → `null` (largar o próprio lead) | **bloqueado** | permitido |
 | ele mesmo → outro (repassar) | **bloqueado** | permitido |
 | inalterado (mexer em lead sem dono) | permitido | permitido |
@@ -943,7 +945,7 @@ custar um byte a mais de download.
 | 1 | Soltar o card na mesma coluna | No-op; a função retorna cedo, sem linha de histórico |
 | 2 | Cancelar o diálogo de motivo | Estado otimista revertido; card volta; nada gravado |
 | 3 | Duas abas abertas, lead movido na outra | `updated_at` viaja na ação; `LEAD_DESATUALIZADO` → toast "Este lead mudou em outra aba. Atualize a página." |
-| 4 | Lead do site nasce sem `corretor_id` | RLS inclui `corretor_id is null`; sem isso o corretor não veria lead novo nenhum |
+| 4 | Lead do site nasce sem `corretor_id` | Só admin enxerga lead sem responsável (migration 043); o admin o atribui a um corretor, que passa a vê-lo |
 | 5 | Lead criado à mão não tem linha de detalhe | `atualizarLead` faz upsert, nunca update seco |
 | 6 | Lead arquivado ainda aparece | Filtro `arquivado_em is null` mora na view, não nas consultas |
 | 7 | Mudar etapa pelo formulário, não arrastando | Mesmo RPC, mesma exigência de motivo |

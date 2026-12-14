@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./apoio/trava";
 import { canonicalDaPagina } from "./apoio/pagina";
 
 // Somente leitura: só navega e lê o HTML/XML servido.

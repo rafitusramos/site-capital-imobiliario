@@ -1,5 +1,4 @@
-import { readFileSync } from "node:fs";
-import { abrirAdmin, abrirModalDoLead, ESTADO_ADMIN, expect, test } from "./apoio/admin";
+import { abrirAdmin, abrirModalDoLead, ESTADO_ADMIN, expect, MOTIVO_SO_ADMIN, test } from "./apoio/admin";
 import { AdminCrmPage } from "./paginas/admin.page";
 
 /*
@@ -9,7 +8,7 @@ import { AdminCrmPage } from "./paginas/admin.page";
  * Aqui só se filtra, exporta (download no navegador), abre o modal e fecha, e
  * abre o diálogo de exclusão para conferir o campo de motivo e Cancelar.
  */
-test.use({ storageState: ESTADO_ADMIN });
+test.use({ storageState: ESTADO_ADMIN, permitir: ["acao:carregarDetalheLead", "acao:simulacaoPendenteDoLead"] });
 
 const ORIGEM = "financiamento";
 
@@ -42,24 +41,47 @@ test.describe("/admin/crm/financiamento/ — quadro", () => {
     await expect(page).not.toHaveURL(/parados=1|sem_lembrete=1/);
   });
 
-  test("Exportar CSV baixa leads-financiamento-AAAA-MM-DD.csv com cabeçalho", async ({ page }) => {
+  test("Exportar CSV gera leads-financiamento-AAAA-MM-DD.csv com cabeçalho (lido no navegador)", async ({ page }) => {
+    // O CSV tem dados pessoais reais: nada é baixado para o disco. O gancho abaixo captura o Blob
+    // criado por `exportarCsv` e impede o clique no <a download>; só o cabeçalho é lido.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __csv?: { nome: string; blob: Blob } };
+      const blobs = new Map<string, Blob>();
+      const criar = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = (obj: Blob | MediaSource) => {
+        const url = criar(obj);
+        if (obj instanceof Blob) blobs.set(url, obj);
+        return url;
+      };
+      const original = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        const blob = blobs.get(this.href);
+        if (this.download && blob) {
+          w.__csv = { nome: this.download, blob };
+          return;
+        }
+        return original.call(this);
+      };
+    });
     await abrirAdmin(page, `/admin/crm/${ORIGEM}/`);
     const crm = new AdminCrmPage(page, ORIGEM);
-    test.skip((await crm.exportar.count()) === 0, "botão Exportar CSV só existe para admin");
+    test.skip((await crm.exportar.count()) === 0, `${MOTIVO_SO_ADMIN} (botão Exportar CSV)`);
 
-    // O clique pode cair antes da hidratação; repete até o download acontecer.
-    let download;
     await expect(async () => {
-      [download] = await Promise.all([page.waitForEvent("download", { timeout: 2_000 }), crm.exportar.click()]);
+      await crm.exportar.click();
+      await page.waitForFunction(() => (window as unknown as { __csv?: unknown }).__csv !== undefined, undefined, { timeout: 2_000 });
     }).toPass();
 
-    expect(download!.suggestedFilename()).toMatch(/^leads-financiamento-\d{4}-\d{2}-\d{2}\.csv$/);
-    const caminho = await download!.path();
-    const primeiraLinha = readFileSync(caminho, "utf8").replace(/^﻿/, "").split(/\r?\n/)[0];
-    expect(primeiraLinha).toContain("Protocolo");
-    expect(primeiraLinha).toContain("Nome");
-    expect(primeiraLinha).toContain("Etapa");
-    await download!.delete();
+    const csv = await page.evaluate(async () => {
+      const { nome, blob } = (window as unknown as { __csv: { nome: string; blob: Blob } }).__csv;
+      const texto = (await blob.text()).replace(/^\uFEFF/, "");
+      return { nome, tipo: blob.type, cabecalho: texto.split(/\r?\n/)[0] };
+    });
+    expect(csv.nome).toMatch(/^leads-financiamento-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(csv.tipo).toContain("text/csv");
+    expect(csv.cabecalho).toContain("Protocolo");
+    expect(csv.cabecalho).toContain("Nome");
+    expect(csv.cabecalho).toContain("Etapa");
   });
 
   test("abre o modal do lead e fecha sem alterar nada", async ({ page, acoesServidor }) => {
@@ -84,7 +106,7 @@ test.describe("/admin/crm/arquivados/", () => {
     await abrirAdmin(page, "/admin/crm/arquivados/");
     await expect(page.getByRole("heading", { name: "Arquivados" })).toBeVisible();
     const excluir = page.getByRole("button", { name: "Excluir", exact: true });
-    test.skip((await excluir.count()) === 0, "sem leads arquivados ou usuário de QA não é admin");
+    test.skip((await excluir.count()) === 0, `sem leads arquivados, ou ${MOTIVO_SO_ADMIN} (botão Excluir)`);
 
     await excluir.first().click();
     const dialogo = page.getByRole("alertdialog");

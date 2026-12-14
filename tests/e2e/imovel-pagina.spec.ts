@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./apoio/trava";
 import { ImovelPage, ORDEM_PRONTO } from "./paginas/imovel.page";
 import { ListagemImoveisPage } from "./paginas/listagem-imoveis.page";
-import { canonicalDaPagina, lerJsonLd, metaContent, tiposJsonLd } from "./apoio/pagina";
+import { aguardarHidratacao, canonicalDaPagina, lerJsonLd, metaContent, tiposJsonLd } from "./apoio/pagina";
 
 /** Requisição de imagem de galeria/hero: otimizador do Next ou bucket do Supabase. */
 const ehRequisicaoDeImagem = (url: string) => url.includes("/_next/image") || url.includes("imovel-images");
@@ -58,6 +59,7 @@ test.describe("/imoveis/<slug>/ — página do primeiro imóvel da listagem", ()
 
     expect(imagens.length, `imagens pedidas antes de rolar:\n${imagens.join("\n")}`).toBeLessThanOrEqual(6);
 
+    await aguardarHidratacao(page);
     const total = await imovel.carrosseis.count();
     test.skip(total === 0, "imóvel sem carrossel");
 
@@ -76,6 +78,7 @@ test.describe("/imoveis/<slug>/ — página do primeiro imóvel da listagem", ()
     const caminho = await primeiroImovel(page);
     const imovel = new ImovelPage(page);
     await imovel.goto(caminho);
+    await aguardarHidratacao(page);
     const total = await imovel.carrosseis.count();
     test.skip(total === 0, "imóvel sem carrossel");
 

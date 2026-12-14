@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
+import { expect, test } from "./apoio/trava";
 import { abrirAdmin, ESTADO_ADMIN, test as testeAdmin } from "./apoio/admin";
 import { lerJsonLd, metaContent } from "./apoio/pagina";
 import { ListagemImoveisPage } from "./paginas/listagem-imoveis.page";
@@ -100,6 +101,8 @@ test.describe("storage publico continua servindo imagem (a, b)", () => {
 });
 
 test.describe("listagem anonima do storage negada (c)", () => {
+  test.use({ permitir: ["storage-list-anonimo"] });
+
   for (const bucket of ["imovel-images", "blog-images"]) {
     test(`(c) anon nao lista o bucket ${bucket} (POS-042; falha antes do merge)`, async ({ request }) => {
       test.skip(!SUPABASE_URL || !ANON_KEY, "NEXT_PUBLIC_SUPABASE_URL/ANON_KEY ausentes em .env.local");

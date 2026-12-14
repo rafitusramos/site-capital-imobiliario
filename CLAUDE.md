@@ -46,7 +46,7 @@ O Supabase falso dos testes (`tests/apoio/supabase-falso.ts`) é **estrito**: ca
 consome uma resposta programada e **chamada sem resposta falha** (inclusive se a action
 engolir o erro: `tests/apoio/preparar-falso.ts` reprova o teste no `afterEach`). Resposta que
 deve valer para várias chamadas é `programarPadrao`/`programarRpcPadrao`, explícita. Ele aceita
-`upsert`, `order` e `limit`: não contorne o fake no código de produção. Migrations em `supabase/migrations/`; a última é a **042**.
+`upsert`, `order` e `limit`: não contorne o fake no código de produção. Migrations em `supabase/migrations/`; a última é a **043**.
 
 **Migrations são aplicadas pelo workflow `.github/workflows/migrations-supabase.yml`**:
 o merge em `Preview` roda `supabase db push` no job `aplicar` (environment
@@ -69,7 +69,7 @@ endurecimento da 042), um arquivo por tema, cada um em `begin; ... rollback;`. O
 no runner (`supabase start`, que reaplica as migrations do zero) e roda `supabase test db`.
 **Nunca toca produção**: sem secrets, sem `--linked`, sem `--db-url`. Localmente exige Docker;
 sem ele, valide pelo CI. `03b_crm_leads_sem_responsavel.sql` guarda a regra de lead sem
-responsável (asserções `VIGENTE ATE A 043`): inverta-as quando essa regra mudar.
+responsável (043: só admin vê, edita e distribui; o corretor vê 0 e não assume).
 
 ### CRM
 Quadro kanban em `/admin/crm/<origem>`, uma aba por origem de lead
@@ -124,6 +124,7 @@ Quadro kanban em `/admin/crm/<origem>`, uma aba por origem de lead
   `exigirMembroCRM()` (`lib/admin/auth.ts`; sem perfil = `ERRO_SEM_ACESSO_CRM`, 403 na rota). O
   middleware encerra a sessão de conta sem perfil e redireciona a `/admin/login/?acesso=negado`.
   Falha ao ler o perfil não tranca ninguém: registra e segue (RLS protege).
+- **Lead sem responsável é só de admin** (migration 043). Todo lead do site nasce com `corretor_id` nulo; o corretor só enxerga e altera o que foi atribuído a ele (`eh_admin() or corretor_id = (select auth.uid())`, sem `or corretor_id is null`) em `leads_membros_*` e em todas as filhas. Quem distribui é o admin. Policy nova que herde a visibilidade do lead não pode reintroduzir `corretor_id is null` (travado em `tests/unidade/crm-sem-dono-so-admin.test.ts`).
 - Trocar um lead de etapa passa **sempre** pelo RPC `mover_lead_crm`, nunca por
   update solto. É lá que vivem o motivo obrigatório de perdido/não-qualificado
   e a concorrência otimista — e vale igual para o arrastar e para os botões do

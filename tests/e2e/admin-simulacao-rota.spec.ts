@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./apoio/trava";
 
 /*
  * SOMENTE LEITURA, sem login: a rota da simulação (que gera PDF e pode enviar
@@ -7,6 +7,8 @@ import { expect, test } from "@playwright/test";
  * inexistente: se a rota chegasse a processá-lo, não haveria o que enviar.
  * Nada aqui gera PDF, move lead ou envia e-mail.
  */
+test.use({ permitir: ["simulacao-recusada"] });
+
 const ROTA = "/api/admin/crm/simulacao/";
 
 test.describe("POST /api/admin/crm/simulacao/ sem login", () => {

@@ -5,12 +5,12 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(25);
 
--- Membro (corretor) e conta sem perfil.
+-- Membro (admin) e conta sem perfil.
 insert into auth.users (id, aud, role, email) values
-  ('a0000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'corretor@teste.local'),
+  ('a0000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'admin@teste.local'),
   ('a0000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'semperfil@teste.local');
 insert into public.profiles (id, full_name, role)
-values ('a0000000-0000-4000-8000-000000000002', 'Corretor Teste', 'corretor');
+values ('a0000000-0000-4000-8000-000000000002', 'Admin Teste', 'admin');
 
 -- Lead sem responsavel com detalhe, interacao e lembrete (o trigger 029 cria um).
 insert into public.leads (id, tipo, nome, email, telefone)
@@ -66,12 +66,12 @@ reset role;
 select is((select nome from public.leads where id = 'c0000000-0000-4000-8000-000000000001'),
   'Lead Teste', 'sem perfil: update nao alterou o lead e delete nao o apagou');
 
--- Controle positivo: o membro (corretor) enxerga o mesmo lead -------------------
+-- Controle positivo: o membro (admin; desde a 043 lead sem dono e so de admin) enxerga o mesmo lead
 select set_config('request.jwt.claims',
   '{"sub":"a0000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 set local role authenticated;
 
-select is((select count(*)::int from public.leads), 1, 'membro: ve o lead sem responsavel');
+select is((select count(*)::int from public.leads), 1, 'membro admin: ve o lead sem responsavel');
 select is(public.eh_membro_crm(), true, 'membro: eh_membro_crm() e verdadeiro');
 
 reset role;

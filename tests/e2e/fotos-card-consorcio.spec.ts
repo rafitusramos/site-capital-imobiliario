@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./apoio/trava";
 import { lerJsonLd } from "./apoio/pagina";
 
 // PR #126 (feature/card-consorcio-foto). Somente leitura: só GET de páginas e imagens públicas.
