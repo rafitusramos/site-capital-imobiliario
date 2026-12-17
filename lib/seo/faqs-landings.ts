@@ -15,7 +15,7 @@ export const FAQ_FINANCIAMENTO: FaqItem[] = [
   },
   {
     "pergunta": "Posso usar meu FGTS?",
-    "resposta": "Sim, se você tem 3 anos de trabalho sob o regime do FGTS (somando períodos), não possui outro imóvel residencial na mesma cidade e o imóvel é residencial urbano dentro do teto do SFH — hoje R$ 2,25 milhões. O fundo pode entrar na entrada e, depois, a cada 2 anos, para amortizar o saldo."
+    "resposta": "Sim, se você tem 3 anos de trabalho sob o regime do FGTS (somando períodos), não tem outro financiamento ativo no SFH nem outro imóvel residencial na cidade onde mora ou trabalha, nas vizinhas ou na mesma região metropolitana, e o imóvel é residencial urbano dentro do teto do SFH — hoje R$ 2,25 milhões. O fundo pode entrar na entrada e, depois, a cada 2 anos, para amortizar o saldo."
   },
   {
     "pergunta": "SAC ou Price: qual escolher?",
