@@ -22,7 +22,10 @@ const PARES: ReadonlyArray<readonly [string, string]> = [
   ["/financiamento/simulador/", "/financiamento/"],
   ["/fiananciamento/", "/financiamento/"],
   ["/blog/taxas-financiamento-imobiliario-2026/", "/blog/taxas-de-financiamento-imobiliario/"],
-  ["/blog/como-usar-fgts-financiamento-2026/", "/financiamento/"],
+  [
+    "/blog/como-usar-fgts-financiamento-2026/",
+    "/blog/como-usar-o-fgts-no-financiamento-e-na-compra-do-imovel/",
+  ],
   [
     "/blog/custos-compra-imovel-itbi-escritura-registro/",
     "/blog/quanto-custa-comprar-um-imovel-cartorio-itbi/",
