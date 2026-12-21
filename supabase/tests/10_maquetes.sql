@@ -11,9 +11,14 @@ insert into public.profiles (id, full_name, role) values
   ('a0000000-0000-4000-8000-000000000001', 'Admin Teste', 'admin'),
   ('a0000000-0000-4000-8000-000000000002', 'Corretor Um', 'corretor');
 
-insert into public.imoveis (id, slug, titulo, status) values
+insert into public.imoveis (id, slug, titulo, status, tipo_id, fase_id)
+select v.id::uuid, v.slug, v.titulo, v.status,
+       (select id from public.imovel_tipos where slug = 'apartamento'),
+       (select id from public.imovel_fases where slug = 'lancamento')
+from (values
   ('d0000000-0000-4000-8000-000000000001', 'mq-ativo', 'Ativo', 'ativo'),
-  ('d0000000-0000-4000-8000-000000000002', 'mq-inativo', 'Inativo', 'inativo');
+  ('d0000000-0000-4000-8000-000000000002', 'mq-inativo', 'Inativo', 'inativo')
+) as v(id, slug, titulo, status);
 insert into public.imovel_tipologias (id, imovel_id, nome) values
   ('e0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001', 'T1'),
   ('e0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000001', 'T2'),
