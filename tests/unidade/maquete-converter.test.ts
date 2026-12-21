@@ -123,4 +123,50 @@ describe("converterRespostaGemini", () => {
     expect(res.dados.comodos[3]).toMatchObject({ id: "c4", pavimento_id: res.dados.pavimentos[1].id, tipo: "dormitorio" });
     expect(dadosMaqueteSchema.safeParse(res.dados).success).toBe(true);
   });
+
+  describe("endurecimento", () => {
+    const dados = (r: RespostaGemini) => {
+      const res = converterRespostaGemini(r, img);
+      if (!("dados" in res)) throw new Error("esperava dados");
+      return res.dados;
+    };
+
+    it("descarta paredes e aberturas com menos de 0,05 m", () => {
+      const r = base();
+      r.pavimentos[0].paredes = [
+        { x1: 100, y1: 100, x2: 100, y2: 100, externa: true },
+        { x1: 100, y1: 100, x2: 900, y2: 100, externa: true },
+      ];
+      r.pavimentos[0].aberturas = [
+        { x1: 200, y1: 100, x2: 200, y2: 100, tipo: "porta" },
+        { x1: 200, y1: 100, x2: 300, y2: 100, tipo: "janela" },
+      ];
+      const d = dados(r);
+      expect(d.paredes.map((p) => p.id)).toEqual(["p1"]);
+      expect(d.aberturas.map((a) => a.id)).toEqual(["a1"]);
+      expect(d.aberturas[0].tipo).toBe("janela");
+    });
+
+    it("nome de pavimento vazio vira 'Pavimento N' e nomes longos são cortados em 120", () => {
+      const r = base();
+      r.pavimentos[0].nome = "   ";
+      r.pavimentos[0].comodos[0].nome = "  " + "x".repeat(200) + "  ";
+      r.pavimentos.push({ ...r.pavimentos[0], nome: "y".repeat(300) });
+      const d = dados(r);
+      expect(d.pavimentos[0].nome).toBe("Pavimento 1");
+      expect(d.pavimentos[1].nome).toHaveLength(120);
+      expect(d.comodos[0].nome).toBe("x".repeat(120));
+      expect(dadosMaqueteSchema.safeParse(d).success).toBe(true);
+    });
+
+    it("banheiro e closet da suíte não viram suíte; wc/hall só como palavra", () => {
+      const tipos = (nomes: [string, string][]) => {
+        const r = base();
+        r.pavimentos[0].comodos = nomes.map(([nome, tipo], i) => ({ nome, tipo, poligono: quad(i * 10, 0, i * 10 + 50, 50) }));
+        return dados(r).comodos.map((c) => c.tipo);
+      };
+      expect(tipos([["Banheiro da suíte", "Suíte"], ["Closet da suíte", "Suíte"], ["Suíte", "Suíte"]])).toEqual(["banheiro", "closet", "suite"]);
+      expect(tipos([["WC", "Banheiro"], ["Hall", "Outro"], ["Lavabo", "Outro"], ["Newcomer room", "Outro"], ["Shallow", "Outro"]])).toEqual(["banheiro", "circulacao", "banheiro", "outro", "outro"]);
+    });
+  });
 });

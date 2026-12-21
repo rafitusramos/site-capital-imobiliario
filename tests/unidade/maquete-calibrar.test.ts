@@ -66,4 +66,23 @@ describe("calibrarEscala", () => {
     expect(r.aviso).toBe("A escala da IA divergiu muito da área cadastrada. Confira as medidas.");
     expect(calibrarEscala(d, 5).aviso).toBe("A escala da IA divergiu muito da área cadastrada. Confira as medidas.");
   });
+  it("sem área mantém fonte 'manual'; 'area_tipologia' volta para 'ia'", () => {
+    const d = dadosCom([{ tipo: "sala", p: ret(0, 0, 5, 4) }]);
+    expect(calibrarEscala({ ...d, escala: { ...d.escala, fonte: "manual" } }, null).dados.escala.fonte).toBe("manual");
+    expect(calibrarEscala({ ...d, escala: { ...d.escala, fonte: "area_tipologia" } }, null).dados.escala.fonte).toBe("ia");
+  });
+  it("área da tipologia <= 0 cai no aviso de sem área", () => {
+    const d = dadosCom([{ tipo: "sala", p: ret(0, 0, 5, 4) }]);
+    for (const a of [0, -10]) {
+      const r = calibrarEscala(d, a);
+      expect(r.dados).toEqual(d);
+      expect(r.aviso).toBe("Sem área cadastrada na tipologia: escala estimada pela IA.");
+    }
+  });
+  it("soma de cômodos zero cai no aviso de sem área", () => {
+    const d = dadosCom([{ tipo: "externo", p: ret(0, 0, 5, 4) }]);
+    const r = calibrarEscala(d, 54);
+    expect(r.dados).toEqual(d);
+    expect(r.aviso).toBe("Sem área cadastrada na tipologia: escala estimada pela IA.");
+  });
 });

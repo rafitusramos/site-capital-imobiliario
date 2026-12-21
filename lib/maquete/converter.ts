@@ -18,14 +18,14 @@ function tipoDoComodo(tipo: string, nome: string): TipoComodo {
   const t = semAcento(tipo);
   const n = semAcento(nome);
   const s = `${t} ${n}`;
-  if (/suite/.test(s)) return "suite";
+  if (/banheiro|lavabo|\bwc\b/.test(s)) return "banheiro";
   if (/closet/.test(s)) return "closet";
-  if (/banheiro|lavabo|wc/.test(s)) return "banheiro";
+  if (/suite/.test(s)) return "suite";
   if (/dormitorio|quarto/.test(s)) return "dormitorio";
   if (/cozinha/.test(s)) return "cozinha";
   if (/servico|lavanderia/.test(s)) return "servico";
   if (/varanda|sacada|terraco/.test(s)) return "varanda";
-  if (/circulacao|corredor|hall/.test(s)) return "circulacao";
+  if (/circulacao|corredor|\bhall\b/.test(s)) return "circulacao";
   if (/garagem|vaga/.test(s)) return "garagem";
   if (/externo|jardim|quintal|piscina/.test(s)) return "externo";
   if (/sala|estar|jantar|living/.test(s)) return "sala";
@@ -54,6 +54,12 @@ function tipoDoMovel(tipo: string): TipoMovel {
   return "outro";
 }
 
+const NOME_MAX = 120;
+const COMPRIMENTO_MIN = 0.05;
+const nomeSeguro = (n: unknown, padrao: string) =>
+  (typeof n === "string" ? n.trim().slice(0, NOME_MAX).trim() : "") || padrao;
+const compr = (a: Ponto, b: Ponto) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
 const limitar = (v: number) => Math.min(1000, Math.max(0, v));
 
 export function converterRespostaGemini(
@@ -79,7 +85,7 @@ export function converterRespostaGemini(
 
   r.pavimentos.forEach((pav, i) => {
     const pid = `pv${i + 1}`;
-    pavimentos.push({ id: pid, nome: pav.nome, nivel: i, pe_direito: PE_DIREITO });
+    pavimentos.push({ id: pid, nome: nomeSeguro(pav.nome, `Pavimento ${i + 1}`), nivel: i, pe_direito: PE_DIREITO });
 
     for (const c of pav.comodos ?? []) {
       const poligono = (c.poligono ?? [])
@@ -89,30 +95,36 @@ export function converterRespostaGemini(
       comodos.push({
         id: `c${comodos.length + 1}`,
         pavimento_id: pid,
-        nome: c.nome,
+        nome: nomeSeguro(c.nome, `Cômodo ${comodos.length + 1}`),
         tipo: tipoDoComodo(c.tipo, c.nome),
         poligono,
       });
     }
     for (const w of pav.paredes ?? []) {
       if (![w.x1, w.y1, w.x2, w.y2].every(Number.isFinite)) continue;
+      const wa = pt(w.x1, w.y1);
+      const wb = pt(w.x2, w.y2);
+      if (compr(wa, wb) < COMPRIMENTO_MIN) continue;
       paredes.push({
         id: `p${paredes.length + 1}`,
         pavimento_id: pid,
-        a: pt(w.x1, w.y1),
-        b: pt(w.x2, w.y2),
+        a: wa,
+        b: wb,
         espessura: w.externa ? ESPESSURA_EXTERNA : ESPESSURA_INTERNA,
         externa: !!w.externa,
       });
     }
     for (const a of pav.aberturas ?? []) {
       if (![a.x1, a.y1, a.x2, a.y2].every(Number.isFinite)) continue;
+      const oa = pt(a.x1, a.y1);
+      const ob = pt(a.x2, a.y2);
+      if (compr(oa, ob) < COMPRIMENTO_MIN) continue;
       aberturas.push({
         id: `a${aberturas.length + 1}`,
         pavimento_id: pid,
         tipo: tipoDaAbertura(a.tipo),
-        a: pt(a.x1, a.y1),
-        b: pt(a.x2, a.y2),
+        a: oa,
+        b: ob,
       });
     }
     for (const m of pav.moveis ?? []) {

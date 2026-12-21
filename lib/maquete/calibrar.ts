@@ -48,7 +48,10 @@ export function calibrarEscala(
   const atual = areaTotalComodos(dados);
   if (areaTipologia == null || !Number.isFinite(areaTipologia) || areaTipologia <= 0 || atual <= 0) {
     return {
-      dados: { ...dados, escala: { ...dados.escala, fonte: "ia" } },
+      dados: {
+        ...dados,
+        escala: { ...dados.escala, fonte: dados.escala.fonte === "area_tipologia" ? "ia" : dados.escala.fonte },
+      },
       aviso: AVISO_SEM_AREA,
     };
   }
