@@ -3,7 +3,9 @@ import Image from "next/image";
 import "@/styles/home.css";
 import { IMAGEM_OG_PADRAO, OG_IMAGEM_PADRAO } from "@/lib/og";
 
-const TITULO = "Crédito imobiliário estruturado — Rafael Teixeira · Capital Imobiliário";
+// A marca vem primeiro: no Search Console, as buscas por "rt capital" caíam em
+// /imoveis/ (posição ~7) porque o título da home não trazia o nome da marca.
+const TITULO = "RT Capital Imobiliário | Crédito e imóveis em Vinhedo/SP";
 const DESCRICAO =
   "Financiamento imobiliário e home equity com cotação multibanco: a mesma operação disputada em múltiplas instituições, comparada pelo custo efetivo total. Análise sem custo. Rafael Teixeira · Capital Imobiliário.";
 
