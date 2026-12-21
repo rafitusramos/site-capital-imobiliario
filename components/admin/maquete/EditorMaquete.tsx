@@ -220,6 +220,9 @@ function EditorComMaquete({
         setBaseFotos(chaveFotos);
       }
       mostrarToast("sucesso", "Rascunho salvo.");
+    } catch (e) {
+      console.error("[EditorMaquete] salvar", e);
+      mostrarToast("erro", "Não foi possível concluir. Tente de novo.");
     } finally {
       setOcupado(null);
     }
@@ -228,27 +231,39 @@ function EditorComMaquete({
   async function alternarPublicacao() {
     setOcupado("publicar");
     const publicando = status !== "publicada";
-    const r = await (publicando ? publicarMaquete(maquete.id) : despublicarMaquete(maquete.id));
-    setOcupado(null);
-    if (!r.sucesso) {
-      mostrarToast("erro", r.erro ?? "Não foi possível alterar a publicação.");
-      return;
+    try {
+      const r = await (publicando ? publicarMaquete(maquete.id) : despublicarMaquete(maquete.id));
+      if (!r.sucesso) {
+        mostrarToast("erro", r.erro ?? "Não foi possível alterar a publicação.");
+        return;
+      }
+      setStatus(publicando ? "publicada" : "rascunho");
+      mostrarToast("sucesso", publicando ? "Publicada." : "Despublicada — voltou para rascunho.");
+    } catch (e) {
+      console.error("[EditorMaquete] publicação", e);
+      mostrarToast("erro", "Não foi possível concluir. Tente de novo.");
+    } finally {
+      setOcupado(null);
     }
-    setStatus(publicando ? "publicada" : "rascunho");
-    mostrarToast("sucesso", publicando ? "Publicada." : "Despublicada — voltou para rascunho.");
   }
 
   async function excluir() {
     setConfirmando(null);
     setOcupado("excluir");
-    const r = await excluirMaquete(maquete.id);
-    if (!r.sucesso) {
+    try {
+      const r = await excluirMaquete(maquete.id);
+      if (!r.sucesso) {
+        setOcupado(null);
+        mostrarToast("erro", r.erro ?? "Não foi possível excluir a maquete.");
+        return;
+      }
+      // Navegação por código: a guarda de alterações não intercepta.
+      router.push(`/admin/imoveis/${imovel.id}`);
+    } catch (e) {
+      console.error("[EditorMaquete] excluir", e);
       setOcupado(null);
-      mostrarToast("erro", r.erro ?? "Não foi possível excluir a maquete.");
-      return;
+      mostrarToast("erro", "Não foi possível concluir. Tente de novo.");
     }
-    // Navegação por código: a guarda de alterações não intercepta.
-    router.push(`/admin/imoveis/${imovel.id}`);
   }
 
   function adicionarComodo() {
