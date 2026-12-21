@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import "@/lib/validations/zod-config";
 import { exigirAdmin } from "@/lib/admin/auth";
+import { origemDeOutroSite } from "@/lib/admin/origem";
 import { configGemini } from "@/lib/maquete/config";
 import { reconhecerPlanta } from "@/lib/maquete/gemini";
 import { converterRespostaGemini } from "@/lib/maquete/converter";
@@ -40,6 +41,8 @@ function mimeDaImagem(contentType: string | null, url: string): string {
 }
 
 export async function POST(req: Request) {
+  if (origemDeOutroSite(req)) return erro("Origem não permitida.", 403);
+
   const { supabase, user, erro: erroAcesso } = await exigirAdmin();
   if (erroAcesso) return erro(erroAcesso, user ? 403 : 401);
 

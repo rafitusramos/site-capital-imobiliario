@@ -65,6 +65,20 @@ describe("POST /api/admin/maquete/gerar/", () => {
     expect(reconhecerPlanta).not.toHaveBeenCalled();
   });
 
+  test("403 para POST de outra origem, antes de qualquer leitura", async () => {
+    const falso = preparar();
+    const r = await POST(
+      new Request("https://site.test/api/admin/maquete/gerar/", {
+        method: "POST",
+        headers: { origin: "https://evil.test" },
+        body: JSON.stringify({ tipologiaId: TIP, substituir: true }),
+      }),
+    );
+    expect(r.status).toBe(403);
+    expect(falso.chamadas).toEqual([]);
+    expect(reconhecerPlanta).not.toHaveBeenCalled();
+  });
+
   test("400 para id inválido", async () => {
     preparar();
     const r = await POST(pedido({ tipologiaId: "nao-e-uuid" }));
