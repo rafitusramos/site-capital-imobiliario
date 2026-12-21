@@ -85,6 +85,32 @@ export function FotosDoComodo({ fotos, nomeComodo, contexto }: Props) {
         </div>
       </div>
       {fotos.length > 1 ? (
+        <>
+          <button
+            type="button"
+            className="mq-foto-seta mq-foto-seta-ant"
+            aria-label="Foto anterior"
+            disabled={indice === 0}
+            onClick={() => api?.scrollPrev()}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="mq-foto-seta mq-foto-seta-prox"
+            aria-label="Próxima foto"
+            disabled={indice === fotos.length - 1}
+            onClick={() => api?.scrollNext()}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </>
+      ) : null}
+      {fotos.length > 1 ? (
         <p className="mq-fotos-contador" aria-live="polite">
           {indice + 1} / {fotos.length}
         </p>
