@@ -34,27 +34,37 @@ export async function getMaquetesDoImovelAdmin(imovelId: string): Promise<Maquet
   }
 }
 
-export async function getMaqueteAdmin(maqueteId: string): Promise<MaqueteAdminCompleta | null> {
+const SELECT_COMPLETA =
+  "*, fotos:imovel_maquete_fotos(*), tipologia:imovel_tipologias(nome, area), imovel:imoveis(id, slug, titulo, cidade)";
+
+async function lerMaqueteCompleta(rotulo: string, coluna: "id" | "tipologia_id", valor: string) {
   try {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("imovel_maquetes")
-      .select(
-        "*, fotos:imovel_maquete_fotos(*), tipologia:imovel_tipologias(nome, area), imovel:imoveis(id, slug, titulo, cidade)",
-      )
-      .eq("id", maqueteId)
+      .select(SELECT_COMPLETA)
+      .eq(coluna, valor)
       .maybeSingle();
     if (error) {
-      console.error("[getMaqueteAdmin]", error);
+      console.error(rotulo, error);
       return null;
     }
     if (!data) return null;
     const linha = data as unknown as MaqueteAdminCompleta;
     return { ...linha, fotos: [...(linha.fotos ?? [])].sort((a, b) => a.ordem - b.ordem) };
   } catch (e) {
-    console.error("[getMaqueteAdmin]", e);
+    console.error(rotulo, e);
     return null;
   }
+}
+
+export async function getMaqueteAdmin(maqueteId: string): Promise<MaqueteAdminCompleta | null> {
+  return lerMaqueteCompleta("[getMaqueteAdmin]", "id", maqueteId);
+}
+
+/** A rota do editor é por tipologia (no máximo uma maquete por tipologia). */
+export async function getMaqueteAdminPorTipologia(tipologiaId: string): Promise<MaqueteAdminCompleta | null> {
+  return lerMaqueteCompleta("[getMaqueteAdminPorTipologia]", "tipologia_id", tipologiaId);
 }
 
 /** Leitura pública (RLS: só publicada de imóvel ativo). Sem cookies, segura em ISR. */

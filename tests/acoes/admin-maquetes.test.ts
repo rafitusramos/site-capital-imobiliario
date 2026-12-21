@@ -16,7 +16,12 @@ import {
   salvarFotosMaquete,
   salvarMaquete,
 } from "@/app/actions/admin-maquetes";
-import { getMaquetesPublicadas, getMaquetesDoImovelAdmin, getMaqueteAdmin } from "@/lib/queries/maquetes";
+import {
+  getMaquetesPublicadas,
+  getMaquetesDoImovelAdmin,
+  getMaqueteAdmin,
+  getMaqueteAdminPorTipologia,
+} from "@/lib/queries/maquetes";
 import type { DadosMaquete } from "@/lib/maquete/tipos";
 
 const M = "55555555-5555-4555-8555-555555555555";
@@ -194,4 +199,18 @@ describe("queries de maquete: nunca lançam", () => {
     const r = await getMaqueteAdmin(M);
     expect(r?.fotos.map((f) => f.id)).toEqual(["a", "b"]);
   });
+  test("getMaqueteAdminPorTipologia: linha + fotos ordenadas; erro → null com log", async () => {
+    const falso = montar();
+    falso.programarResposta("imovel_maquetes", "select", {
+      data: { id: M, fotos: [{ id: "b", ordem: 2 }, { id: "a", ordem: 1 }] },
+      error: null,
+    });
+    falso.programarResposta("imovel_maquetes", "select", { data: null, error: { message: "boom" } });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = await getMaqueteAdminPorTipologia("t1");
+    expect(r?.fotos.map((f) => f.id)).toEqual(["a", "b"]);
+    expect(await getMaqueteAdminPorTipologia("t1")).toBeNull();
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+
 });
