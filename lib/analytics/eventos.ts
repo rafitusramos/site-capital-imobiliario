@@ -10,7 +10,10 @@ export type EventoAnalytics =
   | { nome: "lead_enviado"; tipo: "financiamento" | "home-equity" | "consorcio" | "imoveis" }
   | { nome: "formulario_iniciado"; tipo: string }
   | { nome: "simulador_usado"; pagina: "financiamento" | "home-equity" }
-  | { nome: "whatsapp_clicado"; contexto: string };
+  | { nome: "whatsapp_clicado"; contexto: string }
+  | { nome: "maquete_aberta"; imovel: string }
+  | { nome: "maquete_comodo"; imovel: string; comodo: string }
+  | { nome: "maquete_cta"; imovel: string };
 
 declare global {
   interface Window {
@@ -57,6 +60,20 @@ export function rastrear(evento: EventoAnalytics): void {
       case "whatsapp_clicado":
         window.gtag?.("event", "whatsapp_clicado", { contexto: evento.contexto });
         window.fbq?.("trackCustom", "WhatsappClicado", { contexto: evento.contexto });
+        break;
+
+      case "maquete_aberta":
+        window.gtag?.("event", "maquete_aberta", { imovel: evento.imovel });
+        window.fbq?.("trackCustom", "MaqueteAberta", { content_name: evento.imovel });
+        break;
+
+      case "maquete_comodo":
+        window.gtag?.("event", "maquete_comodo", { imovel: evento.imovel, comodo: evento.comodo });
+        break;
+
+      case "maquete_cta":
+        window.gtag?.("event", "maquete_cta", { imovel: evento.imovel });
+        window.fbq?.("trackCustom", "MaqueteCta", { content_name: evento.imovel });
         break;
     }
   } catch {
