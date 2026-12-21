@@ -37,16 +37,16 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 `content/blog/` são referência histórica do texto migrado, não fonte de
 renderização.
 
-Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2046 passando + 1 *expected fail*, que é intencional
+Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2236 passando + 1 *expected fail*, que é intencional
 e deve continuar existindo. Cobertura: `npm run test:cobertura` (v8, só `lib/` e
 `app/actions/`); o CI roda este comando e **falha abaixo do piso** de `vitest.config.ts`
-(linha de base de 2026-12-12: 77,36% instruções, 75,96% ramos, 80,04% funções, 79,42% linhas;
-piso 77 / 75 / 80 / 79). Suba o piso junto com a cobertura; não baixe para um PR passar.
+(linha de base de 2026-12-21: 78,60% instruções, 75,95% ramos, 81,80% funções, 80,97% linhas;
+piso 78 / 75 / 81 / 80). Suba o piso junto com a cobertura; não baixe para um PR passar.
 O Supabase falso dos testes (`tests/apoio/supabase-falso.ts`) é **estrito**: cada chamada
 consome uma resposta programada e **chamada sem resposta falha** (inclusive se a action
 engolir o erro: `tests/apoio/preparar-falso.ts` reprova o teste no `afterEach`). Resposta que
 deve valer para várias chamadas é `programarPadrao`/`programarRpcPadrao`, explícita. Ele aceita
-`upsert`, `order` e `limit`: não contorne o fake no código de produção. Migrations em `supabase/migrations/`; a última é a **043**.
+`upsert`, `order` e `limit`: não contorne o fake no código de produção. Migrations em `supabase/migrations/`; a última é a **044**.
 
 **Migrations são aplicadas pelo workflow `.github/workflows/migrations-supabase.yml`**:
 o merge em `Preview` roda `supabase db push` no job `aplicar` (environment
@@ -64,7 +64,7 @@ ou o próximo push tenta rodar o arquivo de novo.
 
 ### Testes de banco (pgTAP)
 `supabase/tests/*.sql` (RLS, grants, `mover_lead_crm`, SLA/lembretes, arquivamento, rate limit,
-endurecimento da 042), um arquivo por tema, cada um em `begin; ... rollback;`. O job `banco`
+endurecimento da 042, `10_maquetes.sql`), um arquivo por tema, cada um em `begin; ... rollback;`. O job `banco`
 (`qualidade-banco`, `.github/workflows/qualidade.yml`) sobe um Supabase **local e descartável**
 no runner (`supabase start`, que reaplica as migrations do zero) e roda `supabase test db`.
 **Nunca toca produção**: sem secrets, sem `--linked`, sem `--db-url`. Localmente exige Docker;
@@ -421,6 +421,48 @@ mesma descrição sem o "Rafael Teixeira:" inicial, via `resumoDoAutor`).
   deploy da branch roda antes da migration. Data `aaaa-mm-dd` nunca passa por `new Date()` sem
   fuso (`formatarDataRevisao` trabalha por texto). A importação de `.md` não tem o campo
   (o frontmatter ignora chaves desconhecidas).
+
+### Maquete 3D
+Visualizador 3D de planta por tipologia na página do lançamento, com editor 2D+3D em tela própria
+(`/admin/imoveis/<id>/maquete/<tipologiaId>`, rota de admin, não indexável). Especificação:
+`docs/superpowers/specs/2026-12-21-maquete-3d-lancamento-design.md`. Código em `lib/maquete/*`
+(puro), `components/maquete/*` (público) e `components/admin/maquete/*`.
+
+- **Migration 044**: `imovel_maquetes` (`dados` jsonb) e `imovel_maquete_fotos`. Leitura pública (`anon`)
+  **só** de maquete `publicada` de imóvel `ativo` (fotos herdam via maquete); escrita só `eh_admin()`
+  com `to authenticated`. pgTAP em `supabase/tests/10_maquetes.sql`.
+- **`dados` em metros**, origem no canto superior esquerdo da planta, Y para baixo. Contrato em
+  `lib/maquete/tipos.ts`; mudou o formato, mude lá e no schema zod.
+- **Calibração** (`lib/maquete/calibrar.ts`): escala pela área da tipologia com
+  `FATOR_PAREDES = 0.90` (área útil ≈ 90% da bruta); cômodos `externo` e `garagem` ficam
+  **fora** da soma (`TIPOS_FORA_DA_CALIBRACAO`).
+- **Gemini só no servidor** (`lib/maquete/gemini.ts`): `GEMINI_API_KEY` e `GEMINI_MODELO` (opcional),
+  chave no header `x-goog-api-key`, nunca na URL, nunca `NEXT_PUBLIC_`, nunca em log. A chave existe só
+  no ambiente Production da Vercel (preview e produção usam o mesmo banco).
+- **Rota `POST /api/admin/maquete/gerar/`** é síncrona, com `maxDuration = 120` (confirmar fluid compute
+  na Vercel; senão a geração precisa virar assíncrona). Rotas POST do admin conferem a origem com
+  `origemDeOutroSite` (`lib/admin/origem.ts`, helper compartilhado). Todo erro faz `console.error` antes
+  da mensagem amigável.
+- **Consultas de maquete nunca lançam** (`getMaquete*`): o deploy da branch roda antes da migration; sem
+  a tabela, a página do lançamento simplesmente não mostra o visualizador e o editor de imóvel esconde os
+  links "Criar/Editar maquete 3D" (`getMaquetesDoImovelAdmin` devolve `{ itens, disponivel }`).
+- **Rota pública `GET /api/imoveis/maquete/<id>/`** (`revalidate = 300`, colunas em lista branca): entrega
+  `dados` e fotos só de maquete publicada de imóvel ativo. Quem publica, despublica, salva ou regera
+  maquete publicada chama `revalidatePath` da página do imóvel e desta rota. Pela RLS, `anon` também lê
+  `rascunho_ia` e `planta_origem_url` de maquete publicada direto no PostgREST (aceito: não é sensível).
+- **Proibido `Environment preset` e `Text` do drei**: ambos baixam HDR/fonte de CDN externa e a CSP
+  (`lib/seguranca/csp.ts`) não libera origem nova. Rótulos usam `Html` do drei; luz é explícita. O
+  visualizador carrega por import dinâmico (fora do bundle inicial da página).
+- **Gerar de novo** exige confirmação (perde ajustes de geometria) e **sempre volta a maquete para
+  rascunho** (saída da IA nunca vai ao ar sem revisão); se estava publicada, a página do imóvel e a rota
+  pública são revalidadas e a maquete sai do site até ser publicada de novo. Os ids dos cômodos levam
+  prefixo da geração (`c<base36>-N`) para nunca reaproveitar id antigo. **As fotos não se perdem**:
+  `lib/maquete/religar.ts` religa cada foto ao cômodo novo de mesmo tipo e nome (ou de maior
+  sobreposição); o que não casar vai para a bandeja "fotos sem cômodo" do editor.
+- **Fase 2 pendente**: fotos geradas por IA (render do cômodo). A coluna `imovel_maquete_fotos.origem` já
+  aceita `ia` (a página mostra o selo "Imagem ilustrativa" e o `alt` ganha o mesmo aviso); falta a geração.
+- **Editor**: além de cômodos, cria, move e apaga parede, abertura e móvel (botões "+ Parede", "+ Porta",
+  "+ Janela", "+ Móvel", "Excluir item"; setas e Delete no teclado).
 
 ### Modalidade: lançamento x pronto
 `imoveis.modalidade` (migration 026; `lancamento` por padrão, então todo imóvel

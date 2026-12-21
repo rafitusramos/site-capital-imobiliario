@@ -23,9 +23,9 @@ export default defineConfig({
       exclude: ["**/*-asset.ts", "**/*.d.ts"],
       reporter: ["text-summary", "json-summary"],
       reportsDirectory: "coverage",
-      // Piso = linha de base medida em 2026-12-12 (77,36 / 75,96 / 80,04 / 79,42), arredondada
+      // Piso = linha de base medida em 2026-12-21 (78,60 / 75,95 / 81,80 / 80,97), arredondada
       // para baixo. Suba junto quando a cobertura subir; nunca baixe para fazer um PR passar.
-      thresholds: { statements: 77, branches: 75, functions: 80, lines: 79 },
+      thresholds: { statements: 78, branches: 75, functions: 81, lines: 80 },
     },
   },
   resolve: {

@@ -3,6 +3,7 @@ import { exigirMembroCRM, ERRO_SEM_ACESSO_CRM, ERRO_SESSAO_EXPIRADA } from "@/li
 import { gerarPdfSimulacao } from "@/lib/simulacao/pdf";
 import { corpoSimulacaoSchema, LIMITE_CORPO_BYTES } from "@/lib/simulacao/schema";
 import { ErroSimulacao, enviarSimulacaoAnexada, executarSimulacao, obterPdfAnexado, type DepsSimulacao } from "@/lib/simulacao/servico";
+import { origemDeOutroSite } from "@/lib/admin/origem";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -33,22 +34,6 @@ const pdfResposta = (pdf: Uint8Array, nomeArquivo: string) =>
   new Response(new Uint8Array(pdf), {
     headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${nomeArquivo}"`, ...SEM_CACHE },
   });
-
-/**
- * Defesa em profundidade contra CSRF: a sessão é cookie, então um site de terceiros poderia
- * disparar este POST com o navegador do admin logado. Navegador sempre manda `Origin` em POST
- * cross-origin; presente e diferente da própria origem = recusa. Ausente (cliente que não é
- * navegador, ex.: teste) segue para a checagem de sessão normal.
- */
-function origemDeOutroSite(req: Request): boolean {
-  const origem = req.headers.get("origin");
-  if (!origem) return false;
-  try {
-    return new URL(origem).origin !== new URL(req.url).origin;
-  } catch {
-    return true;
-  }
-}
 
 export async function POST(req: Request) {
   if (origemDeOutroSite(req)) return erro("Origem não permitida.", 403);
