@@ -24,7 +24,7 @@ export default async function EditarImovelPage({ params }: PaginaEditarImovelPro
   return (
     <div>
       <h1 className="mb-6 text-lg font-semibold text-[var(--abissal)]">Editar imóvel</h1>
-      <ImovelEditor imovel={imovel} modalidade={imovel.modalidade} tipos={tipos} fases={fases} maquetes={maquetes} />
+      <ImovelEditor imovel={imovel} modalidade={imovel.modalidade} tipos={tipos} fases={fases} maquetes={maquetes.itens} maquetesDisponivel={maquetes.disponivel} />
     </div>
   );
 }

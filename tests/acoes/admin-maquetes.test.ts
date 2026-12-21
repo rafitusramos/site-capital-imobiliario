@@ -174,14 +174,23 @@ describe("queries de maquete: nunca lançam", () => {
     expect(log).toHaveBeenCalled();
   });
 
-  test("getMaquetesDoImovelAdmin com erro → []; getMaqueteAdmin com erro → null", async () => {
+  test("getMaquetesDoImovelAdmin com erro → indisponível; getMaqueteAdmin com erro → null", async () => {
     const falso = montar();
     falso.programarResposta("imovel_maquetes", "select", { data: null, error: { message: "boom" } });
     falso.programarResposta("imovel_maquetes", "select", { data: null, error: { message: "boom" } });
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await getMaquetesDoImovelAdmin(IMOVEL)).toEqual([]);
+    expect(await getMaquetesDoImovelAdmin(IMOVEL)).toEqual({ itens: [], disponivel: false });
     expect(await getMaqueteAdmin(M)).toBeNull();
     expect(log).toHaveBeenCalledTimes(2);
+  });
+
+  test("getMaquetesDoImovelAdmin devolve os itens e marca disponível", async () => {
+    const falso = montar();
+    falso.programarResposta("imovel_maquetes", "select", { data: [{ id: M, tipologia_id: "t1", status: "rascunho" }], error: null });
+    expect(await getMaquetesDoImovelAdmin(IMOVEL)).toEqual({
+      itens: [{ id: M, tipologia_id: "t1", status: "rascunho" }],
+      disponivel: true,
+    });
   });
 
   test("getMaqueteAdmin devolve linha + fotos ordenadas", async () => {

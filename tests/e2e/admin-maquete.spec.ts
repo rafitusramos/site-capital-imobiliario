@@ -20,7 +20,7 @@ test.describe("/admin/imoveis/<id>/maquete/<tipologia> — editor 2D + 3D", () =
     await aba.click();
 
     const link = page.getByRole("link", { name: /^(Criar|Editar) maquete 3D$/ }).first();
-    test.skip((await link.count()) === 0, "nenhuma tipologia salva com planta (ou migration 044 ainda não aplicada)");
+    test.skip((await link.count()) === 0, "nenhuma tipologia salva com planta, ou a migration 044 ainda não foi aplicada (então a UI de maquete fica oculta)");
     const rotulo = (await link.textContent()) ?? "";
     await expect(link).toBeVisible();
     await link.click();

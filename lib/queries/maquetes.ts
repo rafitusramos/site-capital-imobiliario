@@ -16,7 +16,13 @@ export type MaqueteAdminCompleta = ImovelMaqueteRow & {
   imovel: { id: string; slug: string; titulo: string; cidade: string | null } | null;
 };
 
-export async function getMaquetesDoImovelAdmin(imovelId: string): Promise<MaqueteAdminResumo[]> {
+/**
+ * `disponivel = false` quando a leitura falha (em geral, migration 044 ainda não aplicada): a UI de
+ * maquete do editor de imóvel fica oculta, em vez de levar a uma tela que também falharia.
+ */
+export async function getMaquetesDoImovelAdmin(
+  imovelId: string,
+): Promise<{ itens: MaqueteAdminResumo[]; disponivel: boolean }> {
   try {
     const supabase = await createClient();
     const { data, error } = await supabase
@@ -25,12 +31,12 @@ export async function getMaquetesDoImovelAdmin(imovelId: string): Promise<Maquet
       .eq("imovel_id", imovelId);
     if (error) {
       console.error("[getMaquetesDoImovelAdmin]", error);
-      return [];
+      return { itens: [], disponivel: false };
     }
-    return (data ?? []) as MaqueteAdminResumo[];
+    return { itens: (data ?? []) as MaqueteAdminResumo[], disponivel: true };
   } catch (e) {
     console.error("[getMaquetesDoImovelAdmin]", e);
-    return [];
+    return { itens: [], disponivel: false };
   }
 }
 

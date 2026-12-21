@@ -444,14 +444,25 @@ Visualizador 3D de planta por tipologia na página do lançamento, com editor 2D
   `origemDeOutroSite` (`lib/admin/origem.ts`, helper compartilhado). Todo erro faz `console.error` antes
   da mensagem amigável.
 - **Consultas de maquete nunca lançam** (`getMaquete*`): o deploy da branch roda antes da migration; sem
-  a tabela, a página do lançamento simplesmente não mostra o visualizador.
+  a tabela, a página do lançamento simplesmente não mostra o visualizador e o editor de imóvel esconde os
+  links "Criar/Editar maquete 3D" (`getMaquetesDoImovelAdmin` devolve `{ itens, disponivel }`).
+- **Rota pública `GET /api/imoveis/maquete/<id>/`** (`revalidate = 300`, colunas em lista branca): entrega
+  `dados` e fotos só de maquete publicada de imóvel ativo. Quem publica, despublica, salva ou regera
+  maquete publicada chama `revalidatePath` da página do imóvel e desta rota. Pela RLS, `anon` também lê
+  `rascunho_ia` e `planta_origem_url` de maquete publicada direto no PostgREST (aceito: não é sensível).
 - **Proibido `Environment preset` e `Text` do drei**: ambos baixam HDR/fonte de CDN externa e a CSP
   (`lib/seguranca/csp.ts`) não libera origem nova. Rótulos usam `Html` do drei; luz é explícita. O
   visualizador carrega por import dinâmico (fora do bundle inicial da página).
-- **Gerar de novo** exige confirmação (perde ajustes de geometria), mas **as fotos não se perdem**:
+- **Gerar de novo** exige confirmação (perde ajustes de geometria) e **sempre volta a maquete para
+  rascunho** (saída da IA nunca vai ao ar sem revisão); se estava publicada, a página do imóvel e a rota
+  pública são revalidadas e a maquete sai do site até ser publicada de novo. Os ids dos cômodos levam
+  prefixo da geração (`c<base36>-N`) para nunca reaproveitar id antigo. **As fotos não se perdem**:
   `lib/maquete/religar.ts` religa cada foto ao cômodo novo de mesmo tipo e nome (ou de maior
   sobreposição); o que não casar vai para a bandeja "fotos sem cômodo" do editor.
-- **Fase 2 pendente**: fotos geradas por IA (render do cômodo). Não existe código nem coluna para isso ainda.
+- **Fase 2 pendente**: fotos geradas por IA (render do cômodo). A coluna `imovel_maquete_fotos.origem` já
+  aceita `ia` (a página mostra o selo "Imagem ilustrativa" e o `alt` ganha o mesmo aviso); falta a geração.
+- **Editor**: além de cômodos, cria, move e apaga parede, abertura e móvel (botões "+ Parede", "+ Porta",
+  "+ Janela", "+ Móvel", "Excluir item"; setas e Delete no teclado).
 
 ### Modalidade: lançamento x pronto
 `imoveis.modalidade` (migration 026; `lancamento` por padrão, então todo imóvel

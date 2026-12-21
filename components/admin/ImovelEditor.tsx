@@ -72,8 +72,10 @@ type ImovelEditorProps = {
   modalidade: ImovelModalidade;
   tipos: ImovelTipoOpcao[];
   fases: ImovelFaseOpcao[];
-  /** Maquetes 3D já criadas (resumo). Vazio quando a migration 044 ainda não rodou: sem selos, sem aviso. */
+  /** Maquetes 3D já criadas (resumo). */
   maquetes?: MaqueteAdminResumo[];
+  /** `false` (padrão) quando a tabela não existe ainda (migration 044): os links de maquete somem. */
+  maquetesDisponivel?: boolean;
 };
 
 const MAQUETES_VAZIAS: MaqueteAdminResumo[] = [];
@@ -84,6 +86,7 @@ export function ImovelEditor({
   tipos,
   fases,
   maquetes = MAQUETES_VAZIAS,
+  maquetesDisponivel = false,
 }: ImovelEditorProps) {
   const router = useRouter();
   const modalidade: ImovelModalidade = imovel?.modalidade ?? modalidadeInicial;
@@ -927,7 +930,7 @@ export function ImovelEditor({
                 {(() => {
                   // Só tipologia já salva, com planta salva: o editor lê os dois do banco.
                   const salva = imovel.tipologias.find((t) => t.id === tipologia.chaveLocal);
-                  if (!salva?.planta_url) return null;
+                  if (!maquetesDisponivel || !salva?.planta_url) return null;
                   const maquete = maquetes.find((m) => m.tipologia_id === salva.id);
                   return (
                     <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
