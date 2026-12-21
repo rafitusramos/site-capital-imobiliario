@@ -31,6 +31,7 @@ import { CAMPO, LABEL } from "@/components/admin/imovel/camposComuns";
 import { prepararImagem } from "@/lib/imoveis/redimensionar";
 import type { ImovelComColecoesAdmin } from "@/lib/queries/admin-imoveis";
 import type { ImovelFaseOpcao, ImovelTipoOpcao } from "@/lib/queries/imoveis";
+import type { MaqueteAdminResumo } from "@/lib/queries/maquetes";
 import type { ImagemInput, TipologiaInput, DiferencialInput, FaqInput } from "@/lib/validations/imovel";
 import type { ImovelDiferencialGrupo, ImovelModalidade } from "@/types/database";
 import { ICONES, obterIcone, opcoesDeIcones } from "@/components/imoveis/icones";
@@ -71,9 +72,19 @@ type ImovelEditorProps = {
   modalidade: ImovelModalidade;
   tipos: ImovelTipoOpcao[];
   fases: ImovelFaseOpcao[];
+  /** Maquetes 3D já criadas (resumo). Vazio quando a migration 044 ainda não rodou: sem selos, sem aviso. */
+  maquetes?: MaqueteAdminResumo[];
 };
 
-export function ImovelEditor({ imovel, modalidade: modalidadeInicial, tipos, fases }: ImovelEditorProps) {
+const MAQUETES_VAZIAS: MaqueteAdminResumo[] = [];
+
+export function ImovelEditor({
+  imovel,
+  modalidade: modalidadeInicial,
+  tipos,
+  fases,
+  maquetes = MAQUETES_VAZIAS,
+}: ImovelEditorProps) {
   const router = useRouter();
   const modalidade: ImovelModalidade = imovel?.modalidade ?? modalidadeInicial;
   const pronto = modalidade === "pronto";
@@ -284,8 +295,16 @@ export function ImovelEditor({ imovel, modalidade: modalidadeInicial, tipos, fas
     setTipologias((atual) => atual.map((t) => (t.chaveLocal === chave ? { ...t, ...campos } : t)));
   }
 
+  const [tipologiaARemover, setTipologiaARemover] = useState<string | null>(null);
+
   function removerTipologia(chave: string) {
     setTipologias((atual) => atual.filter((t) => t.chaveLocal !== chave));
+  }
+
+  /** Tipologia com maquete 3D pede confirmação: salvar a lista apaga a maquete e as fotos dela. */
+  function pedirRemocaoTipologia(chave: string) {
+    if (maquetes.some((m) => m.tipologia_id === chave)) setTipologiaARemover(chave);
+    else removerTipologia(chave);
   }
 
   async function aoSelecionarPlanta(chave: string, e: ChangeEvent<HTMLInputElement>) {
@@ -899,12 +918,37 @@ export function ImovelEditor({ imovel, modalidade: modalidadeInicial, tipos, fas
                   </div>
                   <button
                     type="button"
-                    onClick={() => removerTipologia(tipologia.chaveLocal)}
+                    onClick={() => pedirRemocaoTipologia(tipologia.chaveLocal)}
                     className="text-sm font-semibold text-[var(--erro)] hover:underline"
                   >
                     Remover
                   </button>
                 </div>
+                {(() => {
+                  // Só tipologia já salva, com planta salva: o editor lê os dois do banco.
+                  const salva = imovel.tipologias.find((t) => t.id === tipologia.chaveLocal);
+                  if (!salva?.planta_url) return null;
+                  const maquete = maquetes.find((m) => m.tipologia_id === salva.id);
+                  return (
+                    <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                      <Link
+                        href={`/admin/imoveis/${imovel.id}/maquete/${salva.id}`}
+                        className="font-semibold text-[var(--jade)] hover:underline"
+                      >
+                        {maquete ? "Editar maquete 3D" : "Criar maquete 3D"}
+                      </Link>
+                      {maquete ? (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                            maquete.status === "publicada" ? "bg-[var(--jade)] text-white" : "bg-neutral-200 text-neutral-700"
+                          }`}
+                        >
+                          {maquete.status === "publicada" ? "Publicada" : "Rascunho"}
+                        </span>
+                      ) : null}
+                    </p>
+                  );
+                })()}
               </div>
             ))}
             {tipologias.length === 0 ? (
@@ -1061,6 +1105,18 @@ export function ImovelEditor({ imovel, modalidade: modalidadeInicial, tipos, fas
         variante="perigo"
         onConfirmar={excluir}
         onCancelar={() => setConfirmandoExcluir(false)}
+      />
+      <ConfirmarAcao
+        aberto={tipologiaARemover !== null}
+        titulo="Remover tipologia?"
+        descricao="Esta tipologia tem uma maquete 3D. Removê-la apaga a maquete e as fotos ligadas a ela."
+        rotuloConfirmar="Remover"
+        variante="perigo"
+        onConfirmar={() => {
+          if (tipologiaARemover) removerTipologia(tipologiaARemover);
+          setTipologiaARemover(null);
+        }}
+        onCancelar={() => setTipologiaARemover(null)}
       />
       <ConfirmarAcao
         aberto={saidaPendente}

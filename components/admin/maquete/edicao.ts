@@ -102,3 +102,29 @@ export function novoId(prefixo: string, existentes: { id: string }[]): string {
   while (usados.has(id));
   return id;
 }
+
+/** Foto da maquete no estado do editor; `chave` é estável mesmo antes de ter `id` no banco. */
+export interface FotoLocal {
+  chave: string;
+  id?: string;
+  comodo_id: string | null;
+  url: string;
+  origem: "construtora" | "ia";
+}
+
+/** Fotos a gravar: cômodo inexistente vira `null` e `ordem` segue a posição na lista. */
+export function fotosParaGravar(fotos: FotoLocal[], d: DadosMaquete) {
+  const ids = new Set(d.comodos.map((c) => c.id));
+  return fotos.map((f, ordem) => ({
+    ...(f.id ? { id: f.id } : {}),
+    comodo_id: f.comodo_id && ids.has(f.comodo_id) ? f.comodo_id : null,
+    url: f.url,
+    origem: f.origem,
+    ordem,
+  }));
+}
+
+/** Assinatura das fotos sem `id` (que só nasce no banco): serve para detectar alteração. */
+export function assinaturaFotos(fotos: FotoLocal[], d: DadosMaquete): string {
+  return JSON.stringify(fotosParaGravar(fotos, d).map((f) => ({ c: f.comodo_id, u: f.url, o: f.origem })));
+}
