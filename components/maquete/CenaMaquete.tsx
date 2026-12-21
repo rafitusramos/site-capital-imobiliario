@@ -228,7 +228,7 @@ export function CenaMaquete({ dados, estado, destacadoId, onSelecionar, onSemWeb
   return (
     <Limite onErro={() => semWebGL.current()}>
       <Canvas
-        shadows
+        shadows="percentage"
         dpr={[1, 2]}
         camera={{ position: inicial.posicao, fov: 40, near: 0.1, far: 500 }}
         style={{ width: "100%", height: "100%", touchAction: "none" }}

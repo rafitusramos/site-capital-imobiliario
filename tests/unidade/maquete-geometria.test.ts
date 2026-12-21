@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { chaveDeEnquadramento } from "@/components/maquete/camera";
 import { alturaBasePavimento, blocosDeParede, centroDoComodo } from "@/lib/maquete/geometria";
 import type { Abertura, DadosMaquete } from "@/lib/maquete/tipos";
 
@@ -87,8 +88,6 @@ describe("centroDoComodo", () => {
   });
 });
 
-import { chaveDeEnquadramento } from "@/components/maquete/camera";
-
 describe("chaveDeEnquadramento", () => {
   const base = (): DadosMaquete => ({
     ...dados(),
@@ -107,5 +106,18 @@ describe("chaveDeEnquadramento", () => {
     const b = { ...base(), comodos: [{ ...a.comodos[0], poligono: [[1, 1], [5, 1], [5, 4], [1, 4]] as [number, number][] }] };
     const est = { modo: "comodo", comodoId: "c1" } as const;
     expect(chaveDeEnquadramento(b, est)).not.toBe(chaveDeEnquadramento(a, est));
+  });
+  it("na visão geral, mover polígono não muda a chave", () => {
+    const a = base();
+    const b = { ...base(), comodos: [{ ...a.comodos[0], poligono: [[1, 1], [9, 1], [9, 8], [1, 8]] as [number, number][] }] };
+    const est = { modo: "visao_geral", pavimentoId: "p0" } as const;
+    expect(chaveDeEnquadramento(b, est)).toBe(chaveDeEnquadramento(a, est));
+  });
+  it("entrar em outro cômodo muda a chave", () => {
+    const a = base();
+    const d = { ...a, comodos: [...a.comodos, { id: "c2", pavimento_id: "p0", nome: "Cozinha", tipo: "cozinha" as const, poligono: [[5, 0], [8, 0], [8, 3], [5, 3]] as [number, number][] }] };
+    expect(chaveDeEnquadramento(d, { modo: "comodo", comodoId: "c1" })).not.toBe(
+      chaveDeEnquadramento(d, { modo: "comodo", comodoId: "c2" }),
+    );
   });
 });

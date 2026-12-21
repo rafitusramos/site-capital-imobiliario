@@ -96,12 +96,13 @@ export function prefereMovimentoReduzido(): boolean {
 const arredondar = (n: number) => Math.round(n * 100) / 100;
 
 /**
- * Identifica o enquadramento: só muda quando o alvo ou o recuo da câmera mudam
- * de verdade. Editar nome, móvel ou parede não muda a chave, então a órbita do
- * admin não é desfeita a cada edição.
+ * Identifica o enquadramento. Na visão geral vale só o pavimento (arrastar um
+ * polígono no editor não reenquadra); no cômodo, o id e o centroide.
  */
 export function chaveDeEnquadramento(dados: DadosMaquete, estado: EstadoNavegacao): string {
-  const e = enquadrar(estado, dados);
-  const id = estado.modo === "comodo" ? `c:${estado.comodoId}` : `p:${estado.pavimentoId}`;
-  return [id, ...e.posicao, ...e.alvo].map((v) => (typeof v === "number" ? arredondar(v) : v)).join("|");
+  if (estado.modo === "visao_geral") return `p:${estado.pavimentoId}`;
+  const c = dados.comodos.find((x) => x.id === estado.comodoId);
+  if (!c || c.poligono.length === 0) return `c:${estado.comodoId}`;
+  const [cx, cz] = centroDoComodo(c.poligono);
+  return `c:${estado.comodoId}|${arredondar(cx)}|${arredondar(cz)}`;
 }
