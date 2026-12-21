@@ -92,3 +92,16 @@ export function enquadrar(estado: EstadoNavegacao, dados: DadosMaquete): Enquadr
 export function prefereMovimentoReduzido(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
+
+const arredondar = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Identifica o enquadramento: só muda quando o alvo ou o recuo da câmera mudam
+ * de verdade. Editar nome, móvel ou parede não muda a chave, então a órbita do
+ * admin não é desfeita a cada edição.
+ */
+export function chaveDeEnquadramento(dados: DadosMaquete, estado: EstadoNavegacao): string {
+  const e = enquadrar(estado, dados);
+  const id = estado.modo === "comodo" ? `c:${estado.comodoId}` : `p:${estado.pavimentoId}`;
+  return [id, ...e.posicao, ...e.alvo].map((v) => (typeof v === "number" ? arredondar(v) : v)).join("|");
+}

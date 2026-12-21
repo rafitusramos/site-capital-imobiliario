@@ -86,3 +86,26 @@ describe("centroDoComodo", () => {
     expect(c[1]).toBeCloseTo(2);
   });
 });
+
+import { chaveDeEnquadramento } from "@/components/maquete/camera";
+
+describe("chaveDeEnquadramento", () => {
+  const base = (): DadosMaquete => ({
+    ...dados(),
+    comodos: [{ id: "c1", pavimento_id: "p0", nome: "Sala", tipo: "sala", poligono: [[0, 0], [4, 0], [4, 3], [0, 3]] }],
+  });
+  it("não muda ao editar nome ou móvel", () => {
+    const a = base();
+    const b = { ...base(), comodos: [{ ...a.comodos[0], nome: "Outro" }] };
+    for (const est of [
+      { modo: "visao_geral", pavimentoId: "p0" } as const,
+      { modo: "comodo", comodoId: "c1" } as const,
+    ]) expect(chaveDeEnquadramento(b, est)).toBe(chaveDeEnquadramento(a, est));
+  });
+  it("muda quando o polígono do cômodo se move", () => {
+    const a = base();
+    const b = { ...base(), comodos: [{ ...a.comodos[0], poligono: [[1, 1], [5, 1], [5, 4], [1, 4]] as [number, number][] }] };
+    const est = { modo: "comodo", comodoId: "c1" } as const;
+    expect(chaveDeEnquadramento(b, est)).not.toBe(chaveDeEnquadramento(a, est));
+  });
+});

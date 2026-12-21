@@ -3,12 +3,14 @@
 import { Component, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
+import { Object3D } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { alturaBasePavimento, blocosDeParede } from "@/lib/maquete/geometria";
 import type { EstadoNavegacao } from "@/lib/maquete/navegacao";
 import type { DadosMaquete } from "@/lib/maquete/tipos";
 import {
   DURACAO_TRANSICAO_MS,
+  chaveDeEnquadramento,
   enquadrar,
   lerpVetor,
   limitesDaPlanta,
@@ -96,12 +98,19 @@ function ControleCamera({ dados, estado }: Pick<CenaMaqueteProps, "dados" | "est
   const controles = useRef<OrbitControlsImpl>(null);
   const transicao = useRef<Transicao | null>(null);
   const primeira = useRef(true);
+  const dadosAtuais = useRef(dados);
+  const estadoAtual = useRef(estado);
+  useEffect(() => {
+    dadosAtuais.current = dados;
+    estadoAtual.current = estado;
+  });
+  const chave = useMemo(() => chaveDeEnquadramento(dados, estado), [dados, estado]);
   const limites = useMemo(() => limitesDaPlanta(dados), [dados]);
   const distancia = useMemo(() => limitesDeDistancia(limites), [limites]);
 
   useEffect(() => {
     const ctl = controles.current;
-    const para = enquadrar(estado, dados);
+    const para = enquadrar(estadoAtual.current, dadosAtuais.current);
     if (!ctl) return;
     if (primeira.current || prefereMovimentoReduzido()) {
       primeira.current = false;
@@ -119,7 +128,7 @@ function ControleCamera({ dados, estado }: Pick<CenaMaqueteProps, "dados" | "est
       },
       para,
     };
-  }, [estado, dados, camera]);
+  }, [chave, camera]);
 
   useFrame(() => {
     const ctl = controles.current;
@@ -151,15 +160,17 @@ function Luzes({ dados }: { dados: DadosMaquete }) {
   const t = tamanhoDaPlanta(l);
   const cx = (l.minX + l.maxX) / 2;
   const cz = (l.minZ + l.maxZ) / 2;
+  const alvo = useMemo(() => new Object3D(), []);
   return (
     <>
       <ambientLight intensity={0.7} color={PALETA.branco} />
+      <primitive object={alvo} position={[cx, 0, cz]} />
       <directionalLight
+        target={alvo}
         castShadow
         intensity={1.4}
         color="#fff4e2"
         position={[cx + t, t * 1.6, cz + t * 0.6]}
-        target-position={[cx, 0, cz]}
         shadow-mapSize={[2048, 2048]}
         shadow-radius={4}
         shadow-bias={-0.0004}
@@ -191,7 +202,9 @@ class Limite extends Component<{ onErro: () => void; children: ReactNode }, { fa
 function temWebGL(): boolean {
   try {
     const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+    const gl = c.getContext("webgl2") || c.getContext("webgl");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!gl;
   } catch {
     return false;
   }
@@ -215,7 +228,7 @@ export function CenaMaquete({ dados, estado, destacadoId, onSelecionar, onSemWeb
   return (
     <Limite onErro={() => semWebGL.current()}>
       <Canvas
-        shadows="soft"
+        shadows
         dpr={[1, 2]}
         camera={{ position: inicial.posicao, fov: 40, near: 0.1, far: 500 }}
         style={{ width: "100%", height: "100%", touchAction: "none" }}
