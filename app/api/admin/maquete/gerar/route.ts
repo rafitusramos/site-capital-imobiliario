@@ -8,6 +8,9 @@ import { reconhecerPlanta } from "@/lib/maquete/gemini";
 import { converterRespostaGemini } from "@/lib/maquete/converter";
 import { calibrarEscala } from "@/lib/maquete/calibrar";
 import { dadosMaqueteSchema } from "@/lib/maquete/schema";
+import { religarFotos } from "@/lib/maquete/religar";
+import { gravarFotosMaquete } from "@/lib/maquete/fotos";
+import type { Comodo } from "@/lib/maquete/tipos";
 
 /**
  * Gera o rascunho da maquete 3D a partir da planta de uma tipologia (Gemini).
@@ -118,7 +121,34 @@ export async function POST(req: Request) {
     return erro(MSG_ILEGIVEL, 422);
   }
 
-  // Task 4: com `substituir`, religar as fotos aos cômodos novos (hoje as fotos ficam intactas).
+  // Com `substituir`, lê ANTES do upsert os cômodos antigos e as fotos, para religá-las depois.
+  let comodosAntigos: Comodo[] = [];
+  let fotosAntigas: { id: string; comodo_id: string | null; url: string; origem: "construtora" | "ia"; ordem: number }[] = [];
+  if (substituir === true) {
+    const { data: antiga, error: erroAntiga } = await supabase
+      .from("imovel_maquetes")
+      .select("id, dados")
+      .eq("tipologia_id", tipologiaId)
+      .maybeSingle();
+    if (erroAntiga) {
+      console.error("[maquete] não foi possível ler a maquete atual:", erroAntiga);
+      return erro("Não foi possível ler a maquete atual.", 500);
+    }
+    if (antiga) {
+      const lista = (antiga.dados as { comodos?: unknown } | null)?.comodos;
+      comodosAntigos = Array.isArray(lista) ? (lista as Comodo[]) : [];
+      const { data: fotos, error: erroFotos } = await supabase
+        .from("imovel_maquete_fotos")
+        .select("id, comodo_id, url, origem, ordem")
+        .eq("maquete_id", antiga.id);
+      if (erroFotos) {
+        console.error("[maquete] não foi possível ler as fotos da maquete atual:", erroFotos);
+        return erro("Não foi possível ler as fotos da maquete atual.", 500);
+      }
+      fotosAntigas = fotos ?? [];
+    }
+  }
+
   const { data: gravada, error: erroGravar } = await supabase
     .from("imovel_maquetes")
     .upsert(
@@ -143,5 +173,16 @@ export async function POST(req: Request) {
     return erro("Não foi possível salvar o rascunho da maquete.", 500);
   }
 
-  return Response.json({ maqueteId: gravada.id, aviso }, { headers: SEM_CACHE });
+  // O upsert por tipologia_id mantém o id da maquete, então as fotos continuam dela.
+  // Falha aqui não desfaz o rascunho (já gravado): avisa, e as fotos seguem como estavam.
+  let avisoFotos: string | undefined;
+  if (fotosAntigas.length > 0) {
+    const religadas = religarFotos(fotosAntigas, comodosAntigos, validado.data.comodos);
+    const porId = new Map(religadas.map((f) => [f.id, f.comodo_id]));
+    const itens = fotosAntigas.map((f) => ({ ...f, comodo_id: porId.get(f.id) ?? null }));
+    const { erro: erroFotosGravar } = await gravarFotosMaquete(supabase, gravada.id, itens);
+    if (erroFotosGravar) avisoFotos = "O rascunho foi gerado, mas não foi possível religar as fotos aos cômodos.";
+  }
+
+  return Response.json({ maqueteId: gravada.id, aviso, ...(avisoFotos ? { avisoFotos } : {}) }, { headers: SEM_CACHE });
 }

@@ -176,11 +176,56 @@ describe("POST /api/admin/maquete/gerar/", () => {
   test("com substituir true não consulta maquete existente e grava", async () => {
     const falso = preparar();
     falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: null, planta_url: URL_PLANTA }, error: null });
+    falso.programarResposta("imovel_maquetes", "select", { data: null, error: null });
     falso.programarResposta("imovel_maquetes", "upsert", { data: { id: "m1" }, error: null });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png" } })));
     vi.mocked(reconhecerPlanta).mockResolvedValue({ resposta: respostaUnidade() });
     const r = await POST(pedido({ tipologiaId: TIP, substituir: true }));
     expect(r.status).toBe(200);
     expect((await r.json()).aviso).toBeTruthy();
+    expect(falso.chamadasRpc).toEqual([]);
+  });
+
+  test("substituir religa as fotos aos cômodos novos, sem apagar nenhuma", async () => {
+    const falso = preparar();
+    falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: 60, planta_url: URL_PLANTA }, error: null });
+    const poli = (x1: number, y1: number, x2: number, y2: number) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+    falso.programarResposta("imovel_maquetes", "select", {
+      data: {
+        id: "m1",
+        dados: {
+          comodos: [
+            { id: "velho-suite", pavimento_id: "p", nome: "Suite", tipo: "suite", poligono: poli(0, 0, 4, 4) },
+            { id: "velho-cozinha", pavimento_id: "p", nome: "Cozinha", tipo: "cozinha", poligono: poli(0, 0, 4, 4) },
+          ],
+        },
+      },
+      error: null,
+    });
+    const foto = (id: string, comodo_id: string | null, ordem: number) => ({ id, comodo_id, url: `https://x.test/${id}.webp`, origem: "ia", ordem });
+    falso.programarResposta("imovel_maquete_fotos", "select", {
+      data: [foto("f1", "velho-suite", 0), foto("f2", "velho-cozinha", 1), foto("f3", null, 2)],
+      error: null,
+    });
+    falso.programarResposta("imovel_maquetes", "upsert", { data: { id: "m1" }, error: null });
+    falso.programarRpc("salvar_maquete_fotos", { data: null, error: null });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png" } })));
+    vi.mocked(reconhecerPlanta).mockResolvedValue({ resposta: respostaUnidade() });
+
+    const r = await POST(pedido({ tipologiaId: TIP, substituir: true }));
+    expect(r.status).toBe(200);
+    expect("avisoFotos" in (await r.json())).toBe(false);
+
+    expect(falso.chamadasRpc).toHaveLength(1);
+    const { nome, params } = falso.chamadasRpc[0] as { nome: string; params: { p_maquete_id: string; p_itens: { id: string; comodo_id: string | null; url: string }[] } };
+    expect(nome).toBe("salvar_maquete_fotos");
+    expect(params.p_maquete_id).toBe("m1");
+    expect(params.p_itens.map((i) => i.id)).toEqual(["f1", "f2", "f3"]);
+    const up = falso.chamadas.find((c) => c.operacao === "upsert")!.payload as { dados: { comodos: { id: string; tipo: string }[] } };
+    const suite = up.dados.comodos.find((c) => c.tipo === "suite")!;
+    expect(params.p_itens[0].comodo_id).toBe(suite.id); // "Suite" → "Suíte", mesmo tipo
+    expect(params.p_itens[1].comodo_id).toBeNull(); // cozinha sumiu → bandeja
+    expect(params.p_itens[2].comodo_id).toBeNull();
+    expect(params.p_itens[0].url).toBe("https://x.test/f1.webp");
   });
 });

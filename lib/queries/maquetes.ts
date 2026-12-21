@@ -1,0 +1,78 @@
+import { createClient } from "@/lib/supabase/server";
+import { createStaticClient } from "@/lib/supabase/static";
+import type { ImovelMaqueteFotoRow, ImovelMaqueteRow } from "@/types/database";
+
+/**
+ * Consultas de maquete. O preview pode rodar antes da migration 044 (tabela
+ * ausente): todas devolvem `[]`/`null` com `console.error` e nunca lançam,
+ * para a página do imóvel e o editor seguirem sem os botões de maquete.
+ */
+
+export type MaqueteAdminResumo = { id: string; tipologia_id: string; status: string };
+
+export type MaqueteAdminCompleta = ImovelMaqueteRow & {
+  fotos: ImovelMaqueteFotoRow[];
+  tipologia: { nome: string; area: number | null } | null;
+  imovel: { id: string; slug: string; titulo: string; cidade: string | null } | null;
+};
+
+export async function getMaquetesDoImovelAdmin(imovelId: string): Promise<MaqueteAdminResumo[]> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("imovel_maquetes")
+      .select("id, tipologia_id, status")
+      .eq("imovel_id", imovelId);
+    if (error) {
+      console.error("[getMaquetesDoImovelAdmin]", error);
+      return [];
+    }
+    return (data ?? []) as MaqueteAdminResumo[];
+  } catch (e) {
+    console.error("[getMaquetesDoImovelAdmin]", e);
+    return [];
+  }
+}
+
+export async function getMaqueteAdmin(maqueteId: string): Promise<MaqueteAdminCompleta | null> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("imovel_maquetes")
+      .select(
+        "*, fotos:imovel_maquete_fotos(*), tipologia:imovel_tipologias(nome, area), imovel:imoveis(id, slug, titulo, cidade)",
+      )
+      .eq("id", maqueteId)
+      .maybeSingle();
+    if (error) {
+      console.error("[getMaqueteAdmin]", error);
+      return null;
+    }
+    if (!data) return null;
+    const linha = data as unknown as MaqueteAdminCompleta;
+    return { ...linha, fotos: [...(linha.fotos ?? [])].sort((a, b) => a.ordem - b.ordem) };
+  } catch (e) {
+    console.error("[getMaqueteAdmin]", e);
+    return null;
+  }
+}
+
+/** Leitura pública (RLS: só publicada de imóvel ativo). Sem cookies, segura em ISR. */
+export async function getMaquetesPublicadas(imovelId: string): Promise<{ id: string; tipologia_id: string }[]> {
+  try {
+    const supabase = createStaticClient();
+    const { data, error } = await supabase
+      .from("imovel_maquetes")
+      .select("id, tipologia_id")
+      .eq("imovel_id", imovelId)
+      .eq("status", "publicada");
+    if (error) {
+      console.error("[getMaquetesPublicadas]", error);
+      return [];
+    }
+    return (data ?? []) as { id: string; tipologia_id: string }[];
+  } catch (e) {
+    console.error("[getMaquetesPublicadas]", e);
+    return [];
+  }
+}
