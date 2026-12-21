@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import { converterRespostaGemini } from "@/lib/maquete/converter";
+import { dadosMaqueteSchema } from "@/lib/maquete/schema";
+import type { RespostaGemini } from "@/lib/maquete/tipos";
+
+const quad = (x1: number, y1: number, x2: number, y2: number) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+
+function base(over: Partial<RespostaGemini> = {}): RespostaGemini {
+  return {
+    tipo_de_imagem: "unidade",
+    escala: { metros_por_unidade: 0.016, como_estimou: "cama" },
+    pavimentos: [
+      {
+        nome: "Unidade",
+        comodos: [
+          { nome: "Sala de Estar e Jantar", tipo: "Sala", poligono: quad(100, 100, 500, 500) },
+          { nome: "Suíte", tipo: "Suíte", poligono: quad(500, 100, 900, 500) },
+          { nome: "Banheiro", tipo: "Banheiro", poligono: quad(500, 500, 700, 700) },
+        ],
+        paredes: [
+          { x1: 100, y1: 100, x2: 900, y2: 100, externa: true },
+          { x1: 500, y1: 100, x2: 500, y2: 500, externa: false },
+        ],
+        aberturas: [
+          { x1: 200, y1: 100, x2: 300, y2: 100, tipo: "janela" },
+          { x1: 500, y1: 200, x2: 500, y2: 300, tipo: "porta" },
+        ],
+        moveis: [
+          { tipo: "cama", caixa: [600, 150, 800, 350], rotacao_graus: 0 },
+          { tipo: "objeto_misterioso", caixa: [110, 110, 150, 150] },
+          { tipo: "sofa", caixa: [200, 200, 400, 300] },
+        ],
+      },
+    ],
+    observacoes: "",
+    ...over,
+  };
+}
+
+describe("converterRespostaGemini", () => {
+  const img = { largura_px: 1600, altura_px: 900 };
+
+  it("pavimento com várias unidades vira erro PLANTA_DE_PAVIMENTO", () => {
+    expect(converterRespostaGemini(base({ tipo_de_imagem: "pavimento_com_varias_unidades" }), img)).toEqual({ erro: "PLANTA_DE_PAVIMENTO" });
+  });
+
+  it("sem cômodos vira SEM_GEOMETRIA", () => {
+    const r = base();
+    r.pavimentos[0].comodos = [];
+    expect(converterRespostaGemini(r, img)).toEqual({ erro: "SEM_GEOMETRIA" });
+  });
+
+  it("[500,500] em 1600×900 com metros_por_px=0.01 vira [8, 4.5]", () => {
+    // metros_por_unidade = 0.01 * 1600 / 1000 = 0.016
+    const r = base();
+    r.pavimentos[0].comodos = [{ nome: "Sala", tipo: "Sala", poligono: [[0, 0], [500, 0], [500, 500]] }];
+    const res = converterRespostaGemini(r, img);
+    if (!("dados" in res)) throw new Error("esperava dados");
+    expect(res.dados.escala.metros_por_px).toBeCloseTo(0.01, 10);
+    expect(res.dados.escala.fonte).toBe("ia");
+    expect(res.dados.comodos[0].poligono[2][0]).toBeCloseTo(8, 10);
+    expect(res.dados.comodos[0].poligono[2][1]).toBeCloseTo(4.5, 10);
+  });
+
+  it("escala nula cai para 12 m na largura da imagem", () => {
+    const r = base({ escala: { metros_por_unidade: null } });
+    const res = converterRespostaGemini(r, img);
+    if (!("dados" in res)) throw new Error("esperava dados");
+    expect(res.dados.escala.metros_por_px).toBeCloseTo(12 / 1600, 10);
+    expect(res.dados.escala.fonte).toBe("ia");
+  });
+
+  it("gera ids estáveis por coleção, tipos e espessuras", () => {
+    const res = converterRespostaGemini(base(), img);
+    if (!("dados" in res)) throw new Error("esperava dados");
+    const d = res.dados;
+    expect(d.comodos.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
+    expect(d.comodos.map((c) => c.tipo)).toEqual(["sala", "suite", "banheiro"]);
+    expect(d.paredes.map((p) => p.id)).toEqual(["p1", "p2"]);
+    expect(d.paredes.map((p) => p.espessura)).toEqual([0.15, 0.1]);
+    expect(d.aberturas.map((a) => a.id)).toEqual(["a1", "a2"]);
+    expect(d.aberturas.map((a) => a.tipo)).toEqual(["janela", "porta"]);
+    expect(d.moveis.map((m) => m.id)).toEqual(["m1", "m2", "m3"]);
+    expect(d.pavimentos[0]).toMatchObject({ nivel: 0, pe_direito: 2.6 });
+    expect(dadosMaqueteSchema.safeParse(d).success).toBe(true);
+  });
+
+  it("móvel de tipo desconhecido vira 'outro' e cama vira cama_solteiro/casal conhecido", () => {
+    const res = converterRespostaGemini(base(), img);
+    if (!("dados" in res)) throw new Error("esperava dados");
+    expect(res.dados.moveis[1].tipo).toBe("outro");
+    expect(res.dados.moveis[2].tipo).toBe("sofa");
+  });
+
+  it("caixa vira centro + largura/profundidade", () => {
+    const r = base();
+    r.pavimentos[0].moveis = [{ tipo: "sofa", caixa: [200, 100, 600, 300], rotacao_graus: 90 }];
+    const res = converterRespostaGemini(r, img);
+    if (!("dados" in res)) throw new Error("esperava dados");
+    const m = res.dados.moveis[0];
+    const mpp = res.dados.escala.metros_por_px;
+    expect(m.largura).toBeCloseTo(0.4 * 1600 * mpp, 8);
+    expect(m.profundidade).toBeCloseTo(0.2 * 900 * mpp, 8);
+    expect(m.centro[0]).toBeCloseTo(0.4 * 1600 * mpp, 8);
+    expect(m.centro[1]).toBeCloseTo(0.2 * 900 * mpp, 8);
+    expect(m.rotacao_graus).toBe(90);
+  });
+
+  it("dois pavimentos (Villagio reduzido) geram nivel 0 e 1", () => {
+    const r = base({ tipo_de_imagem: "varios_pavimentos", escala: { metros_por_unidade: 0.02 } });
+    const inferior = r.pavimentos[0];
+    inferior.nome = "Pavimento Inferior";
+    r.pavimentos.push({
+      nome: "Pavimento Superior",
+      comodos: [{ nome: "Dormitório", tipo: "Dormitório", poligono: quad(200, 200, 600, 600) }],
+      paredes: [],
+      aberturas: [],
+      moveis: [],
+    });
+    const res = converterRespostaGemini(r, { largura_px: 1000, altura_px: 1000 });
+    if (!("dados" in res)) throw new Error("esperava dados");
+    expect(res.dados.pavimentos.map((p) => p.nivel)).toEqual([0, 1]);
+    expect(res.dados.comodos[3]).toMatchObject({ id: "c4", pavimento_id: res.dados.pavimentos[1].id, tipo: "dormitorio" });
+    expect(dadosMaqueteSchema.safeParse(res.dados).success).toBe(true);
+  });
+});

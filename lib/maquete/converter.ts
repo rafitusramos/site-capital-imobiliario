@@ -1,0 +1,152 @@
+import { TIPOS_MOVEL } from "./catalogo-moveis";
+import type {
+  Abertura, Comodo, DadosMaquete, Movel, Parede, Pavimento, Ponto, RespostaGemini,
+  TipoAbertura, TipoComodo, TipoMovel,
+} from "./tipos";
+
+const PE_DIREITO = 2.6;
+const ESPESSURA_EXTERNA = 0.15;
+const ESPESSURA_INTERNA = 0.1;
+/** Sem escala válida da IA, assume que a largura da imagem cobre 12 m. */
+const LARGURA_PADRAO_M = 12;
+
+function semAcento(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+}
+
+function tipoDoComodo(tipo: string, nome: string): TipoComodo {
+  const t = semAcento(tipo);
+  const n = semAcento(nome);
+  const s = `${t} ${n}`;
+  if (/suite/.test(s)) return "suite";
+  if (/closet/.test(s)) return "closet";
+  if (/banheiro|lavabo|wc/.test(s)) return "banheiro";
+  if (/dormitorio|quarto/.test(s)) return "dormitorio";
+  if (/cozinha/.test(s)) return "cozinha";
+  if (/servico|lavanderia/.test(s)) return "servico";
+  if (/varanda|sacada|terraco/.test(s)) return "varanda";
+  if (/circulacao|corredor|hall/.test(s)) return "circulacao";
+  if (/garagem|vaga/.test(s)) return "garagem";
+  if (/externo|jardim|quintal|piscina/.test(s)) return "externo";
+  if (/sala|estar|jantar|living/.test(s)) return "sala";
+  return "outro";
+}
+
+function tipoDaAbertura(tipo: string): TipoAbertura {
+  const t = semAcento(tipo).replace(/[\s-]+/g, "_");
+  if (t === "porta_janela") return "porta_janela";
+  if (t === "porta_correr") return "porta_correr";
+  if (t.includes("janela")) return "janela";
+  if (t.includes("correr")) return "porta_correr";
+  return "porta";
+}
+
+function tipoDoMovel(tipo: string): TipoMovel {
+  const t = semAcento(tipo).replace(/[\s-]+/g, "_");
+  if (t in TIPOS_MOVEL) return t as TipoMovel;
+  if (/cama.*casal|casal/.test(t)) return "cama_casal";
+  if (/cama/.test(t)) return "cama_solteiro";
+  if (/vaso|sanitario/.test(t)) return "vaso_sanitario";
+  if (/maquina|lavar/.test(t)) return "maquina_lavar";
+  if (/sofa/.test(t)) return "sofa";
+  if (/geladeira/.test(t)) return "geladeira";
+  if (/fogao/.test(t)) return "fogao";
+  return "outro";
+}
+
+const limitar = (v: number) => Math.min(1000, Math.max(0, v));
+
+export function converterRespostaGemini(
+  r: RespostaGemini,
+  imagem: { largura_px: number; altura_px: number },
+): { dados: DadosMaquete } | { erro: "PLANTA_DE_PAVIMENTO" | "SEM_GEOMETRIA" } {
+  if (r.tipo_de_imagem === "pavimento_com_varias_unidades") return { erro: "PLANTA_DE_PAVIMENTO" };
+
+  const { largura_px, altura_px } = imagem;
+  const mpu = r.escala?.metros_por_unidade;
+  const mpuValida = typeof mpu === "number" && Number.isFinite(mpu) && mpu > 0;
+  const metrosPorPx = mpuValida ? (mpu * 1000) / largura_px : LARGURA_PADRAO_M / largura_px;
+
+  const px = (x: number): number => (limitar(x) / 1000) * largura_px * metrosPorPx;
+  const py = (y: number): number => (limitar(y) / 1000) * altura_px * metrosPorPx;
+  const pt = (x: number, y: number): Ponto => [px(x), py(y)];
+
+  const pavimentos: Pavimento[] = [];
+  const comodos: Comodo[] = [];
+  const paredes: Parede[] = [];
+  const aberturas: Abertura[] = [];
+  const moveis: Movel[] = [];
+
+  r.pavimentos.forEach((pav, i) => {
+    const pid = `pv${i + 1}`;
+    pavimentos.push({ id: pid, nome: pav.nome, nivel: i, pe_direito: PE_DIREITO });
+
+    for (const c of pav.comodos ?? []) {
+      const poligono = (c.poligono ?? [])
+        .filter((p) => p.length >= 2 && p.every((n) => Number.isFinite(n)))
+        .map((p) => pt(p[0], p[1]));
+      if (poligono.length < 3) continue;
+      comodos.push({
+        id: `c${comodos.length + 1}`,
+        pavimento_id: pid,
+        nome: c.nome,
+        tipo: tipoDoComodo(c.tipo, c.nome),
+        poligono,
+      });
+    }
+    for (const w of pav.paredes ?? []) {
+      if (![w.x1, w.y1, w.x2, w.y2].every(Number.isFinite)) continue;
+      paredes.push({
+        id: `p${paredes.length + 1}`,
+        pavimento_id: pid,
+        a: pt(w.x1, w.y1),
+        b: pt(w.x2, w.y2),
+        espessura: w.externa ? ESPESSURA_EXTERNA : ESPESSURA_INTERNA,
+        externa: !!w.externa,
+      });
+    }
+    for (const a of pav.aberturas ?? []) {
+      if (![a.x1, a.y1, a.x2, a.y2].every(Number.isFinite)) continue;
+      aberturas.push({
+        id: `a${aberturas.length + 1}`,
+        pavimento_id: pid,
+        tipo: tipoDaAbertura(a.tipo),
+        a: pt(a.x1, a.y1),
+        b: pt(a.x2, a.y2),
+      });
+    }
+    for (const m of pav.moveis ?? []) {
+      if (!m.caixa || m.caixa.length !== 4 || !m.caixa.every(Number.isFinite)) continue;
+      const [x1, y1, x2, y2] = m.caixa;
+      const [ax, ay] = pt(Math.min(x1, x2), Math.min(y1, y2));
+      const [bx, by] = pt(Math.max(x1, x2), Math.max(y1, y2));
+      const largura = bx - ax;
+      const profundidade = by - ay;
+      if (largura <= 0 || profundidade <= 0) continue;
+      moveis.push({
+        id: `m${moveis.length + 1}`,
+        pavimento_id: pid,
+        tipo: tipoDoMovel(m.tipo),
+        centro: [(ax + bx) / 2, (ay + by) / 2],
+        largura,
+        profundidade,
+        rotacao_graus: Number.isFinite(m.rotacao_graus) ? (m.rotacao_graus as number) : 0,
+      });
+    }
+  });
+
+  if (comodos.length === 0) return { erro: "SEM_GEOMETRIA" };
+
+  return {
+    dados: {
+      versao: 1,
+      imagem: { largura_px, altura_px },
+      escala: { metros_por_px: metrosPorPx, fonte: "ia" },
+      pavimentos,
+      comodos,
+      paredes,
+      aberturas,
+      moveis,
+    },
+  };
+}
