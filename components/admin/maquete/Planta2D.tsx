@@ -6,9 +6,13 @@ import {
   PASSO_TECLADO_GRANDE_M,
   PASSO_TECLADO_M,
   inserirVertice,
+  moverAbertura,
+  moverMovel,
   moverParede,
   moverVertice,
+  removerItem,
   removerVertice,
+  type ItemSelecionado,
 } from "./edicao";
 
 interface Planta2DProps {
@@ -18,6 +22,9 @@ interface Planta2DProps {
   imagemUrl: string;
   selecionadoId: string | null;
   onSelecionar: (comodoId: string | null) => void;
+  /** Parede, abertura ou móvel selecionado (exclusivo com o cômodo selecionado). */
+  itemSelecionado: ItemSelecionado | null;
+  onSelecionarItem: (item: ItemSelecionado | null) => void;
   onMudar: (dados: DadosMaquete) => void;
 }
 
@@ -107,10 +114,18 @@ function Alca({ cx, cy, raio, rotulo, ativa, onArrastar, onTecla, onRemover, onF
   );
 }
 
-export function Planta2D({ dados, pavimentoId, imagemUrl, selecionadoId, onSelecionar, onMudar }: Planta2DProps) {
+export function Planta2D({
+  dados,
+  pavimentoId,
+  imagemUrl,
+  selecionadoId,
+  onSelecionar,
+  itemSelecionado,
+  onSelecionarItem,
+  onMudar,
+}: Planta2DProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [vertice, setVertice] = useState<number | null>(null);
-  const [paredeId, setParedeId] = useState<string | null>(null);
 
   const { largura_px: W, altura_px: H } = dados.imagem;
   const mpp = dados.escala.metros_por_px;
@@ -126,8 +141,22 @@ export function Planta2D({ dados, pavimentoId, imagemUrl, selecionadoId, onSelec
   const comodos = dados.comodos.filter((c) => c.pavimento_id === pavimentoId);
   const paredes = dados.paredes.filter((w) => w.pavimento_id === pavimentoId);
   const aberturas = dados.aberturas.filter((a) => a.pavimento_id === pavimentoId);
+  const moveis = dados.moveis.filter((x) => x.pavimento_id === pavimentoId);
   const selecionado = comodos.find((c) => c.id === selecionadoId) ?? null;
-  const parede = paredes.find((w) => w.id === paredeId) ?? null;
+  const parede = itemSelecionado?.colecao === "paredes" ? (paredes.find((w) => w.id === itemSelecionado.id) ?? null) : null;
+  const abertura = itemSelecionado?.colecao === "aberturas" ? (aberturas.find((a) => a.id === itemSelecionado.id) ?? null) : null;
+  const movel = itemSelecionado?.colecao === "moveis" ? (moveis.find((x) => x.id === itemSelecionado.id) ?? null) : null;
+  const limitar = (p: Ponto): Ponto => [Math.min(Math.max(p[0], 0), limite), Math.min(Math.max(p[1], 0), limite)];
+
+  function selecionarItem(item: ItemSelecionado) {
+    onSelecionar(null);
+    onSelecionarItem(item);
+    setVertice(null);
+  }
+  function excluirItem(item: ItemSelecionado) {
+    onMudar(removerItem(dados, item.colecao, item.id).dados);
+    onSelecionarItem(null);
+  }
 
   function mover(i: number, ponto: Ponto) {
     if (selecionado) onMudar(moverVertice(dados, selecionado.id, i, ponto));
@@ -142,8 +171,8 @@ export function Planta2D({ dados, pavimentoId, imagemUrl, selecionadoId, onSelec
       className="block h-auto w-full touch-none select-none rounded-md border border-neutral-300 bg-[var(--branco)]"
       onClick={() => {
         onSelecionar(null);
+        onSelecionarItem(null);
         setVertice(null);
-        setParedeId(null);
       }}
     >
       <image href={imagemUrl} x={0} y={0} width={W} height={H} opacity={0.55} preserveAspectRatio="none" />
@@ -162,8 +191,8 @@ export function Planta2D({ dados, pavimentoId, imagemUrl, selecionadoId, onSelec
               onClick={(e) => {
                 e.stopPropagation();
                 onSelecionar(c.id);
+                onSelecionarItem(null);
                 setVertice(null);
-                setParedeId(null);
               }}
             >
               <polygon
@@ -186,8 +215,7 @@ export function Planta2D({ dados, pavimentoId, imagemUrl, selecionadoId, onSelec
           className="cursor-pointer"
           onClick={(e) => {
             e.stopPropagation();
-            setParedeId(w.id);
-            setVertice(null);
+            selecionarItem({ colecao: "paredes", id: w.id });
           }}
         >
           <line
@@ -196,7 +224,7 @@ export function Planta2D({ dados, pavimentoId, imagemUrl, selecionadoId, onSelec
             x2={px(w.b)[0]}
             y2={px(w.b)[1]}
             stroke="var(--abissal)"
-            strokeOpacity={w.id === paredeId ? 0.9 : 0.4}
+            strokeOpacity={parede?.id === w.id ? 0.9 : 0.4}
             strokeWidth={Math.max(w.espessura / mpp, raio / 3)}
           />
           <line x1={px(w.a)[0]} y1={px(w.a)[1]} x2={px(w.b)[0]} y2={px(w.b)[1]} stroke="transparent" strokeWidth={raio * 2} />
@@ -204,18 +232,55 @@ export function Planta2D({ dados, pavimentoId, imagemUrl, selecionadoId, onSelec
       ))}
 
       {aberturas.map((a) => (
-        <line
+        <g
           key={a.id}
-          x1={px(a.a)[0]}
-          y1={px(a.a)[1]}
-          x2={px(a.b)[0]}
-          y2={px(a.b)[1]}
-          stroke="var(--bronze)"
-          strokeWidth={raio / 1.5}
-          strokeDasharray={`${raio} ${raio / 2}`}
-          className="pointer-events-none"
-        />
+          className="cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation();
+            selecionarItem({ colecao: "aberturas", id: a.id });
+          }}
+        >
+          <line
+            x1={px(a.a)[0]}
+            y1={px(a.a)[1]}
+            x2={px(a.b)[0]}
+            y2={px(a.b)[1]}
+            stroke="var(--bronze)"
+            strokeWidth={abertura?.id === a.id ? raio : raio / 1.5}
+            strokeDasharray={`${raio} ${raio / 2}`}
+          />
+          <line x1={px(a.a)[0]} y1={px(a.a)[1]} x2={px(a.b)[0]} y2={px(a.b)[1]} stroke="transparent" strokeWidth={raio * 2} />
+        </g>
       ))}
+
+      {moveis.map((x) => {
+        const [cx, cy] = px(x.centro);
+        const ativo = movel?.id === x.id;
+        return (
+          <g
+            key={x.id}
+            className="cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              selecionarItem({ colecao: "moveis", id: x.id });
+            }}
+          >
+            <rect
+              x={cx - x.largura / mpp / 2}
+              y={cy - x.profundidade / mpp / 2}
+              width={x.largura / mpp}
+              height={x.profundidade / mpp}
+              transform={`rotate(${x.rotacao_graus} ${cx} ${cy})`}
+              fill="var(--bronze)"
+              fillOpacity={ativo ? 0.5 : 0.25}
+              stroke="var(--bronze)"
+              strokeWidth={ativo ? raio / 3 : raio / 5}
+            >
+              <title>{x.tipo.replace(/_/g, " ")}</title>
+            </rect>
+          </g>
+        );
+      })}
 
       {selecionado ? (
         <g>
@@ -278,6 +343,48 @@ export function Planta2D({ dados, pavimentoId, imagemUrl, selecionadoId, onSelec
         </g>
       ) : null}
 
+      {movel ? (
+        <Alca
+          cx={px(movel.centro)[0]}
+          cy={px(movel.centro)[1]}
+          raio={raio}
+          ativa
+          rotulo={`Móvel ${movel.tipo.replace(/_/g, " ")}. Setas movem 0,05 m; Shift move 0,5 m; Delete remove.`}
+          svg={() => svgRef.current}
+          onFoco={() => undefined}
+          onArrastar={(q) => onMudar(moverMovel(dados, movel.id, m(q)))}
+          onTecla={(dx, dy) => onMudar(moverMovel(dados, movel.id, limitar([movel.centro[0] + dx, movel.centro[1] + dy])))}
+          onRemover={() => excluirItem({ colecao: "moveis", id: movel.id })}
+        />
+      ) : null}
+
+      {abertura ? (
+        <g>
+          {(["a", "b"] as const).map((ponta) => {
+            const [cx, cy] = px(abertura[ponta]);
+            const mudar = (novo: Ponto) =>
+              onMudar(
+                ponta === "a" ? moverAbertura(dados, abertura.id, novo, abertura.b) : moverAbertura(dados, abertura.id, abertura.a, novo),
+              );
+            return (
+              <Alca
+                key={ponta}
+                cx={cx}
+                cy={cy}
+                raio={raio}
+                ativa
+                rotulo={`Ponta ${ponta === "a" ? "inicial" : "final"} da abertura. Setas movem 0,05 m; Shift move 0,5 m; Delete remove a abertura.`}
+                svg={() => svgRef.current}
+                onFoco={() => undefined}
+                onArrastar={(q) => mudar(m(q))}
+                onTecla={(dx, dy) => mudar(limitar([abertura[ponta][0] + dx, abertura[ponta][1] + dy]))}
+                onRemover={() => excluirItem({ colecao: "aberturas", id: abertura.id })}
+              />
+            );
+          })}
+        </g>
+      ) : null}
+
       {parede ? (
         <g>
           {(["a", "b"] as const).map((ponta) => {
@@ -293,16 +400,12 @@ export function Planta2D({ dados, pavimentoId, imagemUrl, selecionadoId, onSelec
                 cy={cy}
                 raio={raio}
                 ativa
-                rotulo={`Ponta ${ponta === "a" ? "inicial" : "final"} da parede. Setas movem 0,05 m; Shift move 0,5 m.`}
+                rotulo={`Ponta ${ponta === "a" ? "inicial" : "final"} da parede. Setas movem 0,05 m; Shift move 0,5 m; Delete remove a parede.`}
                 svg={() => svgRef.current}
                 onFoco={() => undefined}
                 onArrastar={(q) => mudar(m(q))}
-                onTecla={(dx, dy) =>
-                  mudar([
-                    Math.min(Math.max(parede[ponta][0] + dx, 0), limite),
-                    Math.min(Math.max(parede[ponta][1] + dy, 0), limite),
-                  ])
-                }
+                onTecla={(dx, dy) => mudar(limitar([parede[ponta][0] + dx, parede[ponta][1] + dy]))}
+                onRemover={() => excluirItem({ colecao: "paredes", id: parede.id })}
               />
             );
           })}

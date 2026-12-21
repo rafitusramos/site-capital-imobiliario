@@ -493,7 +493,9 @@ img[data-fade]{transition:opacity .3s ease-out;}
 .mq-cartao{display:flex;flex-wrap:wrap;align-items:center;gap:12px;}
 .mq-cartao-nome{margin:0;font-family:var(--display);font-size:20px;}
 .mq-minis{display:flex;gap:6px;list-style:none;margin:0;padding:0;}
+.mq-minis li{position:relative;}
 .mq-minis img{width:64px;height:48px;object-fit:cover;border-radius:3px;display:block;}
+.mq-minis .mq-selo-ia{left:2px;top:2px;max-width:calc(100% - 4px);padding:1px 3px;font-size:8px;line-height:1.1;border-radius:2px;pointer-events:none;}
 .mq-entrar{min-height:44px;padding:0 20px;background:var(--marfim);color:var(--abissal);border:none;border-radius:4px;font-family:var(--sans);font-weight:600;font-size:14px;cursor:pointer;}
 .mq-dica{margin:0;font-family:var(--sans);font-size:14px;color:var(--areia);}
 .mq-comodo-barra{display:flex;flex-direction:column;gap:8px;}

@@ -73,7 +73,7 @@ export function FotosDoComodo({ fotos, nomeComodo, contexto }: Props) {
             <figure className="mq-fotos-slide" key={`${foto.url}-${i}`}>
               <ImagemImovel
                 src={foto.url}
-                alt={altDaImagem(nomeComodo, contexto)}
+                alt={foto.origem === "ia" ? `${altDaImagem(nomeComodo, contexto)} (imagem ilustrativa)` : altDaImagem(nomeComodo, contexto)}
                 width={1400}
                 height={900}
                 sizes="100vw"

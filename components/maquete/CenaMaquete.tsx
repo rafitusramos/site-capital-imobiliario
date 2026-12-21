@@ -75,7 +75,7 @@ function Pavimentos({
               destacadoId={destacadoId}
               opacidade={opacidade}
               interativo={!acima}
-              rotulos={emVisaoGeral && !acima}
+              rotulos={emVisaoGeral && pav.id === selecionado}
               onSelecionar={onSelecionar}
             />
             <Paredes blocos={blocos} opacidade={opacidade} />

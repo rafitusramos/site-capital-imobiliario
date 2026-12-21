@@ -1,4 +1,4 @@
-import type { Abertura, Comodo, DadosMaquete, Movel, Parede, Ponto, TipoComodo } from "@/lib/maquete/tipos";
+import type { Abertura, Comodo, DadosMaquete, Movel, Parede, Ponto, TipoAbertura, TipoComodo, TipoMovel } from "@/lib/maquete/tipos";
 
 /**
  * Operações puras de edição da maquete. Cada uma devolve NOVOS `DadosMaquete`
@@ -6,6 +6,11 @@ import type { Abertura, Comodo, DadosMaquete, Movel, Parede, Ponto, TipoComodo }
  */
 
 export type Colecao = "comodos" | "paredes" | "aberturas" | "moveis";
+/** Item da planta (fora cômodo) que está selecionado para mover ou excluir. */
+export interface ItemSelecionado {
+  colecao: "paredes" | "aberturas" | "moveis";
+  id: string;
+}
 type ItemDe = { comodos: Comodo; paredes: Parede; aberturas: Abertura; moveis: Movel };
 
 export const PASSO_TECLADO_M = 0.05;
@@ -48,6 +53,66 @@ export function moverParede(d: DadosMaquete, paredeId: string, a: Ponto, b: Pont
   return {
     ...d,
     paredes: d.paredes.map((w) => (w.id === paredeId ? { ...w, a: [a[0], a[1]], b: [b[0], b[1]] } : w)),
+  };
+}
+
+export function moverAbertura(d: DadosMaquete, aberturaId: string, a: Ponto, b: Ponto): DadosMaquete {
+  if (!d.aberturas.some((x) => x.id === aberturaId)) return d;
+  return {
+    ...d,
+    aberturas: d.aberturas.map((x) => (x.id === aberturaId ? { ...x, a: [a[0], a[1]], b: [b[0], b[1]] } : x)),
+  };
+}
+
+export function moverMovel(d: DadosMaquete, movelId: string, centro: Ponto): DadosMaquete {
+  if (!d.moveis.some((x) => x.id === movelId)) return d;
+  return { ...d, moveis: d.moveis.map((x) => (x.id === movelId ? { ...x, centro: [centro[0], centro[1]] } : x)) };
+}
+
+/** Centro da planta em metros: onde entram os itens novos. */
+export function centroDaPlanta(d: DadosMaquete): Ponto {
+  return [(d.imagem.largura_px * d.escala.metros_por_px) / 2, (d.imagem.altura_px * d.escala.metros_por_px) / 2];
+}
+
+/** Parede nova de 2 m, horizontal, centrada em `centro`. */
+export function novaParede(d: DadosMaquete, pavimentoId: string, centro: Ponto = centroDaPlanta(d)): Parede {
+  return {
+    id: novoId("w-", d.paredes),
+    pavimento_id: pavimentoId,
+    a: [centro[0] - 1, centro[1]],
+    b: [centro[0] + 1, centro[1]],
+    espessura: 0.1,
+    externa: false,
+  };
+}
+
+/** Porta (0,9 m) ou janela (1,2 m) nova, horizontal, centrada em `centro`. */
+export function novaAbertura(
+  d: DadosMaquete,
+  pavimentoId: string,
+  tipo: TipoAbertura,
+  centro: Ponto = centroDaPlanta(d),
+): Abertura {
+  const meia = (tipo === "janela" || tipo === "porta_janela" ? 1.2 : 0.9) / 2;
+  return {
+    id: novoId("a-", d.aberturas),
+    pavimento_id: pavimentoId,
+    tipo,
+    a: [centro[0] - meia, centro[1]],
+    b: [centro[0] + meia, centro[1]],
+  };
+}
+
+/** Móvel novo de 1 × 1 m centrado em `centro`. */
+export function novoMovel(d: DadosMaquete, pavimentoId: string, tipo: TipoMovel, centro: Ponto = centroDaPlanta(d)): Movel {
+  return {
+    id: novoId("m-", d.moveis),
+    pavimento_id: pavimentoId,
+    tipo,
+    centro: [centro[0], centro[1]],
+    largura: 1,
+    profundidade: 1,
+    rotacao_graus: 0,
   };
 }
 

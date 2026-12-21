@@ -16,18 +16,23 @@ import { useGuardaAlteracoes } from "@/components/admin/useGuardaAlteracoes";
 import { useToast } from "@/lib/admin/toast";
 import { areaTotalComodos, calibrarEscala } from "@/lib/maquete/calibrar";
 import { dadosMaqueteSchema } from "@/lib/maquete/schema";
-import type { DadosMaquete } from "@/lib/maquete/tipos";
+import { TIPOS_MOVEL } from "@/lib/maquete/catalogo-moveis";
+import type { DadosMaquete, TipoAbertura, TipoMovel } from "@/lib/maquete/tipos";
 import type { MaqueteAdminCompleta } from "@/lib/queries/maquetes";
 import { BandejaFotos } from "./BandejaFotos";
 import {
   adicionarItem,
   assinaturaFotos,
   fotosParaGravar,
+  novaAbertura,
+  novaParede,
   novoId,
+  novoMovel,
   removerItem,
   renomearComodo,
   reordenarComodos,
   type FotoLocal,
+  type ItemSelecionado,
 } from "./edicao";
 import { PainelComodo, type ImagemDoImovel } from "./PainelComodo";
 import { Planta2D } from "./Planta2D";
@@ -49,6 +54,16 @@ export interface EditorMaqueteProps {
   maquete: MaqueteAdminCompleta | null;
   imagens: ImagemDoImovel[];
 }
+
+const NOMES_MOVEL: Record<TipoMovel, string> = {
+  cama_casal: "Cama de casal", cama_solteiro: "Cama de solteiro", sofa: "Sofá", poltrona: "Poltrona",
+  mesa_jantar: "Mesa de jantar", cadeira: "Cadeira", mesa_centro: "Mesa de centro", rack: "Rack",
+  armario: "Armário", escrivaninha: "Escrivaninha", bancada: "Bancada", pia: "Pia", fogao: "Fogão",
+  geladeira: "Geladeira", maquina_lavar: "Máquina de lavar", vaso_sanitario: "Vaso sanitário",
+  lavatorio: "Lavatório", chuveiro: "Chuveiro", banheira: "Banheira", planta: "Planta", outro: "Outro",
+};
+const TIPOS_MOVEL_LISTA = Object.keys(TIPOS_MOVEL) as TipoMovel[];
+const ROTULO_COLECAO = { paredes: "parede", aberturas: "abertura", moveis: "móvel" } as const;
 
 const fmt = (n: number) => n.toFixed(1).replace(".", ",");
 
@@ -173,7 +188,9 @@ function EditorComMaquete({
   const [baseFotos, setBaseFotos] = useState(() => assinaturaFotos(fotos, dadosIniciais));
   const [status, setStatus] = useState(maquete.status);
   const [pavimentoId, setPavimentoId] = useState(dadosIniciais.pavimentos[0].id);
-  const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
+  const [selecionadoId, setSelecionadoIdBruto] = useState<string | null>(null);
+  const [itemSel, setItemSel] = useState<ItemSelecionado | null>(null);
+  const [tipoMovelNovo, setTipoMovelNovo] = useState<TipoMovel>("sofa");
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<"salvar" | "publicar" | "excluir" | null>(null);
   const [confirmando, setConfirmando] = useState<"gerar" | "excluir" | null>(null);
@@ -191,6 +208,27 @@ function EditorComMaquete({
   const avisoEscala =
     aviso ?? (dados.escala.fonte === "ia" ? "Escala estimada pela IA: confira as medidas ou recalibre pela área." : null);
   const ocupadoQualquer = ocupado !== null || gerando;
+
+  // Cômodo e item (parede/abertura/móvel) são seleções exclusivas.
+  function setSelecionadoId(id: string | null) {
+    setSelecionadoIdBruto(id);
+    if (id) setItemSel(null);
+  }
+
+  function adicionarNaPlanta(
+    colecao: "paredes" | "aberturas" | "moveis",
+    item: DadosMaquete["paredes"][number] | DadosMaquete["aberturas"][number] | DadosMaquete["moveis"][number],
+  ) {
+    setDados((atual) => adicionarItem(atual, colecao, item as never));
+    setSelecionadoIdBruto(null);
+    setItemSel({ colecao, id: item.id });
+  }
+
+  function excluirItemSelecionado() {
+    if (!itemSel) return;
+    setDados(removerItem(dados, itemSel.colecao, itemSel.id).dados);
+    setItemSel(null);
+  }
 
   const fotosDoComodo = (id: string) => fotos.filter((f) => f.comodo_id === id);
 
@@ -390,6 +428,7 @@ function EditorComMaquete({
               onClick={() => {
                 setPavimentoId(p.id);
                 setSelecionadoId(null);
+                setItemSel(null);
               }}
               className={`min-h-10 rounded-md border px-3 text-sm font-semibold ${
                 p.id === pavimentoId ? "border-[var(--abissal)] bg-[var(--abissal)] text-white" : "border-neutral-300 text-[var(--abissal)]"
@@ -409,12 +448,59 @@ function EditorComMaquete({
             imagemUrl={maquete.planta_origem_url}
             selecionadoId={selecionadoId}
             onSelecionar={setSelecionadoId}
+            itemSelecionado={itemSel}
+            onSelecionarItem={setItemSel}
             onMudar={setDados}
           />
           <p className="text-xs text-neutral-600">
-            Clique num cômodo para editar. Arraste os pontos (ou use as setas: 0,05 m; com Shift, 0,5 m). O ponto pequeno no
-            meio de cada lado cria um vértice; Delete remove o vértice selecionado.
+            Clique num cômodo, parede, abertura ou móvel para editar. Arraste os pontos (ou use as setas: 0,05 m; com Shift,
+            0,5 m). O ponto pequeno no meio de cada lado cria um vértice; Delete remove o vértice ou o item selecionado.
           </p>
+          <div role="group" aria-label="Itens da planta" className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => adicionarNaPlanta("paredes", novaParede(dados, pavimentoId))} className={BOTAO_SECUNDARIO}>
+              + Parede
+            </button>
+            {(["porta", "janela"] as TipoAbertura[]).map((tipo) => (
+              <button
+                key={tipo}
+                type="button"
+                onClick={() => adicionarNaPlanta("aberturas", novaAbertura(dados, pavimentoId, tipo))}
+                className={BOTAO_SECUNDARIO}
+              >
+                {tipo === "porta" ? "+ Porta" : "+ Janela"}
+              </button>
+            ))}
+            <label className="sr-only" htmlFor="tipo-movel-novo">
+              Tipo do móvel novo
+            </label>
+            <select
+              id="tipo-movel-novo"
+              value={tipoMovelNovo}
+              onChange={(e) => setTipoMovelNovo(e.target.value as TipoMovel)}
+              className="min-h-10 rounded-md border border-neutral-300 px-2 text-sm"
+            >
+              {TIPOS_MOVEL_LISTA.map((t) => (
+                <option key={t} value={t}>
+                  {NOMES_MOVEL[t]}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => adicionarNaPlanta("moveis", novoMovel(dados, pavimentoId, tipoMovelNovo))}
+              className={BOTAO_SECUNDARIO}
+            >
+              + Móvel
+            </button>
+            <button
+              type="button"
+              disabled={!itemSel}
+              onClick={excluirItemSelecionado}
+              className="min-h-10 rounded-md px-3 py-2 text-sm font-semibold text-[var(--erro)] hover:underline disabled:opacity-40"
+            >
+              {itemSel ? `Excluir ${ROTULO_COLECAO[itemSel.colecao]}` : "Excluir item"}
+            </button>
+          </div>
         </div>
         <div
           className="relative h-[22rem] overflow-hidden rounded-md border border-neutral-300 bg-[var(--marfim)] lg:sticky lg:top-4 lg:h-[30rem]"
@@ -516,7 +602,7 @@ function EditorComMaquete({
       <ConfirmarAcao
         aberto={confirmando === "gerar"}
         titulo="Gerar de novo?"
-        descricao="Os ajustes de forma serão perdidos; as fotos serão religadas aos cômodos."
+        descricao="Os ajustes de forma serão perdidos; as fotos serão religadas aos cômodos. A maquete volta para rascunho e sai do site até ser publicada de novo."
         rotuloConfirmar="Gerar de novo"
         variante="perigo"
         onConfirmar={() => {

@@ -217,11 +217,16 @@ export function VisualizadorMaquete({ maqueteId, imovelSlug, onFechar }: Props) 
                           <li key={`${f.url}-${i}`}>
                             <ImagemImovel
                               src={f.url}
-                              alt={altDaImagem(comodoDestaque.nome, contexto)}
+                              alt={
+                                f.origem === "ia"
+                                  ? `${altDaImagem(comodoDestaque.nome, contexto)} (imagem ilustrativa)`
+                                  : altDaImagem(comodoDestaque.nome, contexto)
+                              }
                               width={96}
                               height={72}
                               sizes="96px"
                             />
+                            {f.origem === "ia" ? <span className="mq-selo-ia">Imagem ilustrativa</span> : null}
                           </li>
                         ))}
                       </ul>

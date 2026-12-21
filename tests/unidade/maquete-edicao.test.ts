@@ -1,9 +1,15 @@
 import { describe, expect, test } from "vitest";
 import {
   adicionarItem,
+  centroDaPlanta,
   fotosSemComodo,
   inserirVertice,
+  moverAbertura,
+  moverMovel,
   moverParede,
+  novaAbertura,
+  novaParede,
+  novoMovel,
   moverVertice,
   reordenarComodos,
   removerItem,
@@ -106,5 +112,47 @@ describe("edicao da maquete", () => {
       { id: "f3", comodo_id: "removido" },
     ];
     expect(fotosSemComodo(fotos, base()).map((f) => f.id)).toEqual(["f1", "f3"]);
+  });
+});
+
+describe("itens novos e movimento de abertura/móvel", () => {
+  test("moverAbertura e moverMovel mudam só o alvo e ignoram id desconhecido", () => {
+    const d = { ...base(), moveis: [novoMovel(base(), "p1", "sofa", [2, 2])] };
+    const idM = d.moveis[0].id;
+    const r = moverAbertura(d, "a1", [3, 0], [4, 0]);
+    expect(r.aberturas[0]).toMatchObject({ a: [3, 0], b: [4, 0] });
+    expect(d.aberturas[0].a).toEqual([1, 0]);
+    expect(moverAbertura(d, "zz", [0, 0], [1, 1])).toBe(d);
+    expect(moverMovel(d, idM, [5, 6]).moveis[0].centro).toEqual([5, 6]);
+    expect(moverMovel(d, "zz", [5, 6])).toBe(d);
+  });
+
+  test("centroDaPlanta é o meio da imagem em metros", () => {
+    expect(centroDaPlanta(base())).toEqual([10, 8]);
+  });
+
+  test("novaParede, novaAbertura e novoMovel entram no centro, com ids únicos e passam no schema", () => {
+    let d = base();
+    d = adicionarItem(d, "paredes", novaParede(d, "p1"));
+    d = adicionarItem(d, "paredes", novaParede(d, "p1"));
+    d = adicionarItem(d, "aberturas", novaAbertura(d, "p1", "janela"));
+    d = adicionarItem(d, "aberturas", novaAbertura(d, "p1", "porta"));
+    d = adicionarItem(d, "moveis", novoMovel(d, "p1", "cama_casal"));
+    expect(new Set(d.paredes.map((w) => w.id)).size).toBe(3);
+    expect(d.paredes[1]).toMatchObject({ a: [9, 8], b: [11, 8], espessura: 0.1, externa: false });
+    const [janela, porta] = d.aberturas.slice(1);
+    expect(janela.b[0] - janela.a[0]).toBeCloseTo(1.2, 10);
+    expect(porta.b[0] - porta.a[0]).toBeCloseTo(0.9, 10);
+    expect(d.moveis[0]).toMatchObject({ tipo: "cama_casal", centro: [10, 8], largura: 1, profundidade: 1, rotacao_graus: 0 });
+    valida(d);
+  });
+
+  test("removerItem apaga parede, abertura e móvel pelo id", () => {
+    let d = base();
+    d = adicionarItem(d, "moveis", novoMovel(d, "p1", "sofa"));
+    const idM = d.moveis[0].id;
+    expect(removerItem(d, "paredes", "w1").dados.paredes).toEqual([]);
+    expect(removerItem(d, "aberturas", "a1").dados.aberturas).toEqual([]);
+    expect(removerItem(d, "moveis", idM).dados.moveis).toEqual([]);
   });
 });
