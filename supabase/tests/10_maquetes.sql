@@ -2,7 +2,7 @@
 -- admin, cascata da tipologia e a RPC de fotos.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(16);
 
 insert into auth.users (id, aud, role, email) values
   ('a0000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'admin@teste.local'),
@@ -30,7 +30,8 @@ insert into public.imovel_maquetes (id, imovel_id, tipologia_id, planta_origem_u
    'e0000000-0000-4000-8000-000000000004', 'https://x/p4.webp', '{}', 'publicada');
 insert into public.imovel_maquete_fotos (id, maquete_id, comodo_id, url) values
   ('b0000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000001', 'sala', 'https://x/f1.webp'),
-  ('b0000000-0000-4000-8000-000000000004', 'f0000000-0000-4000-8000-000000000004', 'sala', 'https://x/f4.webp');
+  ('b0000000-0000-4000-8000-000000000004', 'f0000000-0000-4000-8000-000000000004', 'sala', 'https://x/f4.webp'),
+  ('b0000000-0000-4000-8000-000000000005', 'f0000000-0000-4000-8000-000000000001', 'cozinha', 'https://x/f5.webp');
 
 -- anon -----------------------------------------------------------------------------
 set local role anon;
@@ -88,9 +89,20 @@ select throws_ok(
   'MAQUETE_NAO_ENCONTRADA', 'maquete inexistente levanta MAQUETE_NAO_ENCONTRADA');
 select lives_ok(
   $$select public.salvar_maquete_fotos('f0000000-0000-4000-8000-000000000001',
-      '[{"url":"https://x/nova.webp","origem":"ia"}]'::jsonb)$$,
-  'RPC apaga o que saiu da lista e insere o novo');
+      '[{"id":"b0000000-0000-4000-8000-000000000001","comodo_id":"quarto","url":"https://x/f1.webp","ordem":5},
+        {"url":"https://x/nova.webp","origem":"ia"}]'::jsonb)$$,
+  'RPC grava a lista: atualiza, apaga o que saiu e insere o novo');
 reset role;
+select is((select count(*)::int from public.imovel_maquete_fotos
+            where id = 'b0000000-0000-4000-8000-000000000005'), 0,
+  'RPC apagou a foto que saiu da lista');
+select is((select count(*)::int from public.imovel_maquete_fotos
+            where maquete_id = 'f0000000-0000-4000-8000-000000000001'
+              and url = 'https://x/nova.webp' and origem = 'ia'), 1,
+  'RPC inseriu a foto nova com origem ia');
+select is((select comodo_id || ':' || ordem from public.imovel_maquete_fotos
+            where id = 'b0000000-0000-4000-8000-000000000001'), 'quarto:5',
+  'RPC atualizou comodo_id e ordem do item com id');
 
 -- cascata ---------------------------------------------------------------------------
 delete from public.imovel_tipologias where id = 'e0000000-0000-4000-8000-000000000004';

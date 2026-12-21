@@ -43,9 +43,9 @@ export type IgDirecao = "entrada" | "saida" | "dono" | "sistema";
 export type IgMensagemTipo = "comentario" | "texto" | "botao" | "link_aberto" | "resposta_publica" | "aviso";
 export type IgEnvioTipo = "resposta_privada" | "resposta_publica" | "mensagem" | "lembrete";
 export type IgEnvioEstado = "pendente" | "processando" | "enviado" | "falhou" | "cancelado";
-/** ig_conta sem o token: é o que o grant por coluna deixa o admin ler. */
 export type ImovelMaqueteRow = Database["public"]["Tables"]["imovel_maquetes"]["Row"];
 export type ImovelMaqueteFotoRow = Database["public"]["Tables"]["imovel_maquete_fotos"]["Row"];
+/** ig_conta sem o token: é o que o grant por coluna deixa o admin ler. */
 export type IgContaPublica = Omit<Database["public"]["Tables"]["ig_conta"]["Row"], "token">;
 
 export interface Database {
