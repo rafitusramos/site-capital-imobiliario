@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { alturaBasePavimento, blocosDeParede, centroDoComodo } from "@/lib/maquete/geometria";
+import type { Abertura, DadosMaquete } from "@/lib/maquete/tipos";
+
+function dados(aberturas: Abertura[] = []): DadosMaquete {
+  return {
+    versao: 1,
+    imagem: { largura_px: 100, altura_px: 100 },
+    escala: { metros_por_px: 0.1, fonte: "manual" },
+    pavimentos: [
+      { id: "p0", nome: "Térreo", nivel: 0, pe_direito: 2.6 },
+      { id: "p1", nome: "Superior", nivel: 1, pe_direito: 2.6 },
+    ],
+    comodos: [],
+    paredes: [{ id: "w1", pavimento_id: "p0", a: [0, 0], b: [4, 0], espessura: 0.1, externa: false }],
+    aberturas,
+    moveis: [],
+  };
+}
+const ab = (tipo: Abertura["tipo"], a: [number, number], b: [number, number]): Abertura => ({
+  id: "a1",
+  pavimento_id: "p0",
+  tipo,
+  a,
+  b,
+});
+
+describe("blocosDeParede", () => {
+  it("parede sem abertura vira um bloco inteiro", () => {
+    const b = blocosDeParede(dados(), "p0");
+    expect(b).toHaveLength(1);
+    expect(b[0].tamanho[0]).toBeCloseTo(4);
+    expect(b[0].tamanho[1]).toBeCloseTo(2.6);
+    expect(b[0].tamanho[2]).toBeCloseTo(0.1);
+    expect(b[0].centro[0]).toBeCloseTo(2);
+    expect(b[0].centro[1]).toBeCloseTo(1.3);
+  });
+
+  it("porta no meio gera dois trechos e uma verga", () => {
+    const b = blocosDeParede(dados([ab("porta", [1.6, 0], [2.4, 0])]), "p0");
+    expect(b).toHaveLength(3);
+    const solidos = b.filter((x) => Math.abs(x.tamanho[1] - 2.6) < 1e-6);
+    expect(solidos).toHaveLength(2);
+    solidos.forEach((s) => expect(s.tamanho[0]).toBeCloseTo(1.6));
+    const verga = b.find((x) => Math.abs(x.tamanho[1] - 0.5) < 1e-6)!;
+    expect(verga.tamanho[0]).toBeCloseTo(0.8);
+    expect(verga.centro[1]).toBeCloseTo(2.1 + 0.25);
+  });
+
+  it("janela gera peitoril e verga", () => {
+    const b = blocosDeParede(dados([ab("janela", [1.6, 0], [2.4, 0])]), "p0");
+    expect(b).toHaveLength(4);
+    const peitoril = b.find((x) => Math.abs(x.tamanho[1] - 1.1) < 1e-6)!;
+    expect(peitoril.centro[1]).toBeCloseTo(0.55);
+    const verga = b.find((x) => Math.abs(x.tamanho[1] - 0.5) < 1e-6)!;
+    expect(verga.centro[1]).toBeCloseTo(2.35);
+  });
+
+  it("abertura a 0,5 m de qualquer parede é ignorada", () => {
+    const b = blocosDeParede(dados([ab("porta", [1.6, 0.5], [2.4, 0.5])]), "p0");
+    expect(b).toHaveLength(1);
+  });
+
+  it("abertura não paralela é ignorada", () => {
+    const b = blocosDeParede(dados([ab("porta", [2, 0], [2, 0.8])]), "p0");
+    expect(b).toHaveLength(1);
+  });
+
+  it("abertura de outro pavimento é ignorada", () => {
+    const a = { ...ab("porta", [1.6, 0], [2.4, 0]), pavimento_id: "p1" };
+    expect(blocosDeParede(dados([a]), "p0")).toHaveLength(1);
+  });
+});
+
+describe("alturaBasePavimento", () => {
+  it("soma os pés-direitos dos níveis abaixo", () => {
+    expect(alturaBasePavimento(dados(), "p1")).toBeCloseTo(2.6);
+    expect(alturaBasePavimento(dados(), "p0")).toBe(0);
+  });
+});
+
+describe("centroDoComodo", () => {
+  it("centroide de retângulo 2×4 na origem", () => {
+    const c = centroDoComodo([[0, 0], [2, 0], [2, 4], [0, 4]]);
+    expect(c[0]).toBeCloseTo(1);
+    expect(c[1]).toBeCloseTo(2);
+  });
+});
