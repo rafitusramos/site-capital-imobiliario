@@ -1,0 +1,172 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import sharp from "sharp";
+import { criarSupabaseFalso } from "@/tests/apoio/supabase-falso";
+
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("@/lib/maquete/config", () => ({ configGemini: vi.fn() }));
+vi.mock("@/lib/maquete/gemini", () => ({ reconhecerPlanta: vi.fn() }));
+
+import { createClient } from "@/lib/supabase/server";
+import { configGemini } from "@/lib/maquete/config";
+import { reconhecerPlanta } from "@/lib/maquete/gemini";
+import { POST } from "@/app/api/admin/maquete/gerar/route";
+import type { RespostaGemini } from "@/lib/maquete/tipos";
+
+const TIP = "11111111-1111-4111-8111-111111111111";
+const IMOVEL = "22222222-2222-4222-8222-222222222222";
+const URL_PLANTA = "https://fake.supabase.co/storage/v1/object/public/imovel-images/planta.webp";
+
+const pedido = (corpo: unknown) =>
+  new Request("https://site.test/api/admin/maquete/gerar/", { method: "POST", body: JSON.stringify(corpo) });
+
+const quad = (x1: number, y1: number, x2: number, y2: number) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+const respostaUnidade = (over: Partial<RespostaGemini> = {}): RespostaGemini => ({
+  tipo_de_imagem: "unidade",
+  escala: { metros_por_unidade: 0.02, como_estimou: "porta" },
+  pavimentos: [
+    {
+      nome: "Unidade",
+      comodos: [
+        { nome: "Sala", tipo: "sala", poligono: quad(100, 100, 500, 500) },
+        { nome: "Suíte", tipo: "suite", poligono: quad(500, 100, 900, 500) },
+      ],
+      paredes: [{ x1: 100, y1: 100, x2: 900, y2: 100, externa: true }],
+      aberturas: [],
+      moveis: [],
+    },
+  ],
+  ...over,
+});
+
+function preparar(opts: { papel?: string | null; usuario?: boolean } = {}) {
+  const falso = criarSupabaseFalso();
+  falso.definirUsuario(opts.usuario === false ? null : { id: "u1" });
+  if (opts.papel !== undefined) falso.definirPapel(opts.papel);
+  vi.mocked(createClient).mockResolvedValue(falso.cliente as never);
+  vi.mocked(configGemini).mockReturnValue({ chave: "k", modelo: "gemini-pro-latest" });
+  return falso;
+}
+
+async function pngFalso() {
+  return sharp({ create: { width: 200, height: 100, channels: 3, background: "#fff" } }).png().toBuffer();
+}
+
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("POST /api/admin/maquete/gerar/", () => {
+  test("403 para quem não é admin, sem tocar em tabela nenhuma", async () => {
+    const falso = preparar({ papel: "corretor" });
+    const r = await POST(pedido({ tipologiaId: TIP }));
+    expect(r.status).toBe(403);
+    expect(falso.chamadas.filter((c) => c.tabela !== "profiles")).toEqual([]);
+    expect(reconhecerPlanta).not.toHaveBeenCalled();
+  });
+
+  test("400 para id inválido", async () => {
+    preparar();
+    const r = await POST(pedido({ tipologiaId: "nao-e-uuid" }));
+    expect(r.status).toBe(400);
+  });
+
+  test("503 sem chave do Gemini", async () => {
+    preparar();
+    vi.mocked(configGemini).mockReturnValue(null);
+    const r = await POST(pedido({ tipologiaId: TIP }));
+    expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({ erro: "Configure GEMINI_API_KEY na Vercel para gerar maquetes." });
+  });
+
+  test("404 quando a tipologia não tem planta_url", async () => {
+    const falso = preparar();
+    falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: 60, planta_url: null }, error: null });
+    const r = await POST(pedido({ tipologiaId: TIP }));
+    expect(r.status).toBe(404);
+  });
+
+  test("409 JA_EXISTE quando há maquete e substituir não é true", async () => {
+    const falso = preparar();
+    falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: 60, planta_url: URL_PLANTA }, error: null });
+    falso.programarResposta("imovel_maquetes", "select", { data: { id: "m1" }, error: null });
+    const r = await POST(pedido({ tipologiaId: TIP }));
+    expect(r.status).toBe(409);
+    expect(await r.json()).toEqual({ erro: "JA_EXISTE" });
+    expect(reconhecerPlanta).not.toHaveBeenCalled();
+  });
+
+  test("422 com a mensagem exata na recusa de pavimento", async () => {
+    const falso = preparar();
+    falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: 60, planta_url: URL_PLANTA }, error: null });
+    falso.programarResposta("imovel_maquetes", "select", { data: null, error: null });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png" } })));
+    vi.mocked(reconhecerPlanta).mockResolvedValue({ resposta: respostaUnidade({ tipo_de_imagem: "pavimento_com_varias_unidades" }) });
+    const r = await POST(pedido({ tipologiaId: TIP }));
+    expect(r.status).toBe(422);
+    expect(await r.json()).toEqual({ erro: "Esta planta mostra o pavimento inteiro. Envie a planta de uma unidade." });
+  });
+
+  test("504 quando o Gemini estoura o tempo", async () => {
+    const falso = preparar();
+    falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: 60, planta_url: URL_PLANTA }, error: null });
+    falso.programarResposta("imovel_maquetes", "select", { data: null, error: null });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png" } })));
+    vi.mocked(reconhecerPlanta).mockResolvedValue({ erro: "GEMINI_TEMPO" });
+    const r = await POST(pedido({ tipologiaId: TIP }));
+    expect(r.status).toBe(504);
+  });
+
+  test("422 genérico quando o resultado não passa no schema", async () => {
+    const falso = preparar();
+    falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: 60, planta_url: URL_PLANTA }, error: null });
+    falso.programarResposta("imovel_maquetes", "select", { data: null, error: null });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png" } })));
+    const pav = respostaUnidade().pavimentos[0];
+    vi.mocked(reconhecerPlanta).mockResolvedValue({ resposta: respostaUnidade({ pavimentos: Array.from({ length: 11 }, () => pav) }) });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = await POST(pedido({ tipologiaId: TIP }));
+    expect(r.status).toBe(422);
+    expect(await r.json()).toEqual({ erro: "Não foi possível reconhecer a planta." });
+    expect(log).toHaveBeenCalled();
+  });
+
+  test("200 grava rascunho com escala da área da tipologia e imovel_id vindo do banco", async () => {
+    const falso = preparar();
+    falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: 60, planta_url: URL_PLANTA }, error: null });
+    falso.programarResposta("imovel_maquetes", "select", { data: null, error: null });
+    falso.programarResposta("imovel_maquetes", "upsert", { data: { id: "m-novo" }, error: null });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png" } })));
+    vi.mocked(reconhecerPlanta).mockResolvedValue({ resposta: respostaUnidade() });
+
+    const r = await POST(pedido({ tipologiaId: TIP, imovelId: "ignorado" }));
+    expect(r.status).toBe(200);
+    const corpo = await r.json();
+    expect(corpo.maqueteId).toBe("m-novo");
+    expect("aviso" in corpo).toBe(true);
+
+    const up = falso.chamadas.find((c) => c.tabela === "imovel_maquetes" && c.operacao === "upsert")!;
+    const p = up.payload as { status: string; imovel_id: string; tipologia_id: string; planta_origem_url: string; dados: { escala: { fonte: string }; imagem: unknown }; rascunho_ia: unknown; modelo_ia: string; gerado_em: unknown };
+    expect(p.status).toBe("rascunho");
+    expect(p.imovel_id).toBe(IMOVEL);
+    expect(p.tipologia_id).toBe(TIP);
+    expect(p.planta_origem_url).toBe(URL_PLANTA);
+    expect(p.dados.escala.fonte).toBe("area_tipologia");
+    expect(p.rascunho_ia).toEqual(p.dados);
+    expect(p.modelo_ia).toBe("gemini-pro-latest");
+    expect(typeof p.gerado_em).toBe("string");
+    expect(up.opcoes).toEqual({ onConflict: "tipologia_id" });
+    expect(p.dados.imagem).toEqual({ largura_px: 200, altura_px: 100 });
+  });
+
+  test("com substituir true não consulta maquete existente e grava", async () => {
+    const falso = preparar();
+    falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: null, planta_url: URL_PLANTA }, error: null });
+    falso.programarResposta("imovel_maquetes", "upsert", { data: { id: "m1" }, error: null });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png" } })));
+    vi.mocked(reconhecerPlanta).mockResolvedValue({ resposta: respostaUnidade() });
+    const r = await POST(pedido({ tipologiaId: TIP, substituir: true }));
+    expect(r.status).toBe(200);
+    expect((await r.json()).aviso).toBeTruthy();
+  });
+});
