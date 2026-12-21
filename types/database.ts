@@ -44,6 +44,8 @@ export type IgMensagemTipo = "comentario" | "texto" | "botao" | "link_aberto" | 
 export type IgEnvioTipo = "resposta_privada" | "resposta_publica" | "mensagem" | "lembrete";
 export type IgEnvioEstado = "pendente" | "processando" | "enviado" | "falhou" | "cancelado";
 /** ig_conta sem o token: é o que o grant por coluna deixa o admin ler. */
+export type ImovelMaqueteRow = Database["public"]["Tables"]["imovel_maquetes"]["Row"];
+export type ImovelMaqueteFotoRow = Database["public"]["Tables"]["imovel_maquete_fotos"]["Row"];
 export type IgContaPublica = Omit<Database["public"]["Tables"]["ig_conta"]["Row"], "token">;
 
 export interface Database {
@@ -360,6 +362,58 @@ export interface Database {
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["imovel_tipologias"]["Insert"]>;
+        Relationships: [];
+      };
+      imovel_maquetes: {
+        Row: {
+          id: string;
+          imovel_id: string;
+          tipologia_id: string;
+          planta_origem_url: string;
+          dados: Record<string, unknown>;
+          rascunho_ia: Record<string, unknown> | null;
+          status: "rascunho" | "publicada";
+          modelo_ia: string | null;
+          gerado_em: string | null;
+          revisado_em: string | null;
+          publicado_em: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          imovel_id: string;
+          tipologia_id: string;
+          planta_origem_url: string;
+          dados: Record<string, unknown>;
+          rascunho_ia?: Record<string, unknown> | null;
+          status?: "rascunho" | "publicada";
+          modelo_ia?: string | null;
+          gerado_em?: string | null;
+          revisado_em?: string | null;
+          publicado_em?: string | null;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["imovel_maquetes"]["Insert"]>;
+        Relationships: [];
+      };
+      imovel_maquete_fotos: {
+        Row: {
+          id: string;
+          maquete_id: string;
+          comodo_id: string | null;
+          url: string;
+          origem: "construtora" | "ia";
+          ordem: number;
+        };
+        Insert: {
+          id?: string;
+          maquete_id: string;
+          comodo_id?: string | null;
+          url: string;
+          origem?: "construtora" | "ia";
+          ordem?: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["imovel_maquete_fotos"]["Insert"]>;
         Relationships: [];
       };
       imovel_diferenciais: {
@@ -1561,6 +1615,8 @@ export interface Database {
       salvar_imovel_tipologias: { Args: { p_imovel_id: string; p_itens: unknown }; Returns: undefined };
       salvar_imovel_diferenciais: { Args: { p_imovel_id: string; p_itens: unknown }; Returns: undefined };
       salvar_imovel_faqs: { Args: { p_imovel_id: string; p_itens: unknown }; Returns: undefined };
+      // Fotos da maquete 3D (044_imovel_maquetes.sql)
+      salvar_maquete_fotos: { Args: { p_maquete_id: string; p_itens: unknown }; Returns: undefined };
       // Contagens do CRM agrupadas no banco (022_crm_contagens.sql); bigint e
       // numeric podem chegar como string do PostgREST — converter com Number().
       contar_leads_crm: {
