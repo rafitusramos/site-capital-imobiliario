@@ -170,3 +170,60 @@ describe("converterRespostaGemini", () => {
     });
   });
 });
+
+describe("converterRespostaGemini — robustez e prefixo da geração", () => {
+  const img = { largura_px: 1600, altura_px: 900 };
+  const q = (x1: number, y1: number, x2: number, y2: number) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+  const lixo = (v: unknown) => v as unknown as RespostaGemini;
+
+  it("resposta sem pavimentos (ou fora de forma) vira SEM_GEOMETRIA, sem lançar", () => {
+    expect(converterRespostaGemini(lixo({ tipo_de_imagem: "unidade", escala: {} }), img)).toEqual({ erro: "SEM_GEOMETRIA" });
+    expect(converterRespostaGemini(lixo({ pavimentos: "x" }), img)).toEqual({ erro: "SEM_GEOMETRIA" });
+    expect(converterRespostaGemini(lixo(null), img)).toEqual({ erro: "SEM_GEOMETRIA" });
+    expect(converterRespostaGemini(lixo({ pavimentos: [null, 3] }), img)).toEqual({ erro: "SEM_GEOMETRIA" });
+  });
+
+  it("coleções que não são lista e itens malformados são ignorados", () => {
+    const r = lixo({
+      tipo_de_imagem: "unidade",
+      escala: { metros_por_unidade: 0.016 },
+      pavimentos: [
+        {
+          nome: "U",
+          comodos: [
+            { nome: "Sala", tipo: "sala", poligono: q(0, 0, 400, 400) },
+            { nome: "Sem tipo", poligono: q(0, 0, 400, 400) },
+            { nome: "Poligono ruim", tipo: "sala", poligono: "abc" },
+            null,
+          ],
+          paredes: "não é lista",
+          aberturas: [{ x1: 0, y1: 0, x2: 100, y2: 0 }, null],
+          moveis: [{ tipo: "sofa", caixa: "x" }, { caixa: [1, 1, 2, 2] }],
+        },
+      ],
+    });
+    const res = converterRespostaGemini(r, img);
+    if (!("dados" in res)) throw new Error("esperava dados");
+    expect(res.dados.comodos.map((c) => c.nome)).toEqual(["Sala"]);
+    expect(res.dados.paredes).toEqual([]);
+    expect(res.dados.aberturas).toEqual([]);
+    expect(res.dados.moveis).toEqual([]);
+  });
+
+  it("com prefixo, os ids dos cômodos mudam por geração e a sequência segue estável", () => {
+    const r: RespostaGemini = {
+      tipo_de_imagem: "unidade",
+      escala: { metros_por_unidade: 0.016 },
+      pavimentos: [{ nome: "U", comodos: [
+        { nome: "Sala", tipo: "sala", poligono: q(0, 0, 400, 400) },
+        { nome: "Quarto", tipo: "dormitorio", poligono: q(400, 0, 800, 400) },
+      ], paredes: [], aberturas: [], moveis: [] }],
+    };
+    const a = converterRespostaGemini(r, img, { prefixo: "lx9k" });
+    const b = converterRespostaGemini(r, img, { prefixo: "lx9m" });
+    if (!("dados" in a) || !("dados" in b)) throw new Error("esperava dados");
+    expect(a.dados.comodos.map((c) => c.id)).toEqual(["clx9k-1", "clx9k-2"]);
+    expect(b.dados.comodos.map((c) => c.id)).toEqual(["clx9m-1", "clx9m-2"]);
+    expect(dadosMaqueteSchema.safeParse(a.dados).success).toBe(true);
+  });
+});

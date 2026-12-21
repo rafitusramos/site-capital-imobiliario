@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import "@/lib/validations/zod-config";
 import { exigirAdmin } from "@/lib/admin/auth";
@@ -26,6 +27,9 @@ const erro = (mensagem: string, status: number) => Response.json({ erro: mensage
 
 const MSG_PAVIMENTO = "Esta planta mostra o pavimento inteiro. Envie a planta de uma unidade.";
 const MSG_ILEGIVEL = "Não foi possível reconhecer a planta.";
+const MSG_GRANDE = "A planta é grande demais (máx. 15 MB).";
+const PLANTA_MAX_BYTES = 15 * 1024 * 1024;
+const PLANTA_TEMPO_MS = 10_000;
 
 const corpoSchema = z.object({ tipologiaId: z.string().uuid(), substituir: z.boolean().optional() });
 
@@ -90,9 +94,15 @@ export async function POST(req: Request) {
   let mime: string;
   let dimensoes: { largura_px: number; altura_px: number };
   try {
-    const baixada = await fetch(tipologia.planta_url);
+    const baixada = await fetch(tipologia.planta_url, { signal: AbortSignal.timeout(PLANTA_TEMPO_MS) });
     if (!baixada.ok) throw new Error(`download da planta: status ${baixada.status}`);
+    const declarado = Number(baixada.headers.get("content-length"));
+    if (Number.isFinite(declarado) && declarado > PLANTA_MAX_BYTES) {
+      await baixada.body?.cancel().catch(() => {});
+      return erro(MSG_GRANDE, 422);
+    }
     imagem = new Uint8Array(await baixada.arrayBuffer());
+    if (imagem.byteLength > PLANTA_MAX_BYTES) return erro(MSG_GRANDE, 422);
     mime = mimeDaImagem(baixada.headers.get("content-type"), tipologia.planta_url);
     const meta = await sharp(imagem).metadata();
     if (!meta.width || !meta.height) throw new Error("dimensões da planta ilegíveis");
@@ -109,7 +119,15 @@ export async function POST(req: Request) {
       : erro("O serviço de reconhecimento falhou. Tente novamente.", 502);
   }
 
-  const convertida = converterRespostaGemini(lida.resposta, dimensoes);
+  // Prefixo por geração (base36): o "gerar de novo" nunca reaproveita o id de um cômodo antigo.
+  const prefixo = Date.now().toString(36);
+  let convertida: ReturnType<typeof converterRespostaGemini>;
+  try {
+    convertida = converterRespostaGemini(lida.resposta, dimensoes, { prefixo });
+  } catch (e) {
+    console.error("[maquete] resposta do Gemini fora de forma:", e);
+    return erro(MSG_ILEGIVEL, 422);
+  }
   if ("erro" in convertida) {
     return erro(convertida.erro === "PLANTA_DE_PAVIMENTO" ? MSG_PAVIMENTO : MSG_ILEGIVEL, 422);
   }
@@ -124,10 +142,12 @@ export async function POST(req: Request) {
   // Com `substituir`, lê ANTES do upsert os cômodos antigos e as fotos, para religá-las depois.
   let comodosAntigos: Comodo[] = [];
   let fotosAntigas: { id: string; comodo_id: string | null; url: string; origem: "construtora" | "ia"; ordem: number }[] = [];
+  let estavaPublicada = false;
+  let slugImovel: string | null = null;
   if (substituir === true) {
     const { data: antiga, error: erroAntiga } = await supabase
       .from("imovel_maquetes")
-      .select("id, dados")
+      .select("id, dados, status, imovel:imoveis(slug)")
       .eq("tipologia_id", tipologiaId)
       .maybeSingle();
     if (erroAntiga) {
@@ -135,6 +155,9 @@ export async function POST(req: Request) {
       return erro("Não foi possível ler a maquete atual.", 500);
     }
     if (antiga) {
+      estavaPublicada = antiga.status === "publicada";
+      const rel = antiga.imovel as { slug?: string | null } | { slug?: string | null }[] | null;
+      slugImovel = (Array.isArray(rel) ? rel[0]?.slug : rel?.slug) ?? null;
       const lista = (antiga.dados as { comodos?: unknown } | null)?.comodos;
       comodosAntigos = Array.isArray(lista) ? (lista as Comodo[]) : [];
       const { data: fotos, error: erroFotos } = await supabase
@@ -171,6 +194,12 @@ export async function POST(req: Request) {
   if (erroGravar || !gravada) {
     console.error("[maquete] não foi possível gravar o rascunho:", erroGravar);
     return erro("Não foi possível salvar o rascunho da maquete.", 500);
+  }
+
+  // A maquete volta para rascunho (a saída da IA nunca vai ao ar sem revisão): sai do site agora.
+  if (estavaPublicada) {
+    if (slugImovel) revalidatePath(`/imoveis/${slugImovel}`);
+    revalidatePath(`/api/imoveis/maquete/${gravada.id}`);
   }
 
   // O upsert por tipologia_id mantém o id da maquete, então as fotos continuam dela.

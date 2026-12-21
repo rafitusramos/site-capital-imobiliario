@@ -5,7 +5,9 @@ import { criarSupabaseFalso } from "@/tests/apoio/supabase-falso";
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/maquete/config", () => ({ configGemini: vi.fn() }));
 vi.mock("@/lib/maquete/gemini", () => ({ reconhecerPlanta: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { configGemini } from "@/lib/maquete/config";
 import { reconhecerPlanta } from "@/lib/maquete/gemini";
@@ -227,5 +229,102 @@ describe("POST /api/admin/maquete/gerar/", () => {
     expect(params.p_itens[1].comodo_id).toBeNull(); // cozinha sumiu → bandeja
     expect(params.p_itens[2].comodo_id).toBeNull();
     expect(params.p_itens[0].url).toBe("https://x.test/f1.webp");
+  });
+
+  test("ids dos cômodos levam o prefixo da geração (nunca reaproveitam c1, c2)", async () => {
+    const falso = preparar();
+    falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: 60, planta_url: URL_PLANTA }, error: null });
+    falso.programarResposta("imovel_maquetes", "select", { data: null, error: null });
+    falso.programarResposta("imovel_maquetes", "upsert", { data: { id: "m1" }, error: null });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png" } })));
+    vi.mocked(reconhecerPlanta).mockResolvedValue({ resposta: respostaUnidade() });
+    await POST(pedido({ tipologiaId: TIP }));
+    const up = falso.chamadas.find((c) => c.operacao === "upsert")!.payload as { dados: { comodos: { id: string }[] } };
+    for (const c of up.dados.comodos) expect(c.id).toMatch(/^c[0-9a-z]+-\d+$/);
+  });
+
+  describe("substituir uma maquete publicada", () => {
+    async function substituirCom(status: string) {
+      const falso = preparar();
+      falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: 60, planta_url: URL_PLANTA }, error: null });
+      falso.programarResposta("imovel_maquetes", "select", { data: { id: "m1", status, dados: { comodos: [] }, imovel: { slug: "jabo-studio" } }, error: null });
+      falso.programarResposta("imovel_maquete_fotos", "select", { data: [], error: null });
+      falso.programarResposta("imovel_maquetes", "upsert", { data: { id: "m1" }, error: null });
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png" } })));
+      vi.mocked(reconhecerPlanta).mockResolvedValue({ resposta: respostaUnidade() });
+      const r = await POST(pedido({ tipologiaId: TIP, substituir: true }));
+      return { r, falso };
+    }
+
+    test("publicada: volta para rascunho e revalida a página e a rota pública", async () => {
+      const { r, falso } = await substituirCom("publicada");
+      expect(r.status).toBe(200);
+      const p = falso.chamadas.find((c) => c.operacao === "upsert")!.payload as { status: string };
+      expect(p.status).toBe("rascunho");
+      expect(revalidatePath).toHaveBeenCalledWith("/imoveis/jabo-studio");
+      expect(revalidatePath).toHaveBeenCalledWith("/api/imoveis/maquete/m1");
+    });
+
+    test("rascunho: não revalida nada", async () => {
+      const { r } = await substituirCom("rascunho");
+      expect(r.status).toBe(200);
+      expect(revalidatePath).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("download da planta", () => {
+    function programarBase() {
+      const falso = preparar();
+      falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: 60, planta_url: URL_PLANTA }, error: null });
+      falso.programarResposta("imovel_maquetes", "select", { data: null, error: null });
+      return falso;
+    }
+
+    test("passa um sinal de tempo ao baixar a planta", async () => {
+      programarBase();
+      const f = vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png" } }));
+      vi.stubGlobal("fetch", f);
+      vi.mocked(reconhecerPlanta).mockResolvedValue({ erro: "GEMINI_TEMPO" });
+      await POST(pedido({ tipologiaId: TIP }));
+      expect((f.mock.calls[0][1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
+    });
+
+    test("estouro do tempo do download vira 502, sem chamar o Gemini", async () => {
+      programarBase();
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new DOMException("timeout", "TimeoutError")));
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const r = await POST(pedido({ tipologiaId: TIP }));
+      expect(r.status).toBe(502);
+      expect(log).toHaveBeenCalled();
+      expect(reconhecerPlanta).not.toHaveBeenCalled();
+    });
+
+    test("422 quando o content-length passa de 15 MB", async () => {
+      programarBase();
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png", "content-length": String(16 * 1024 * 1024) } })));
+      const r = await POST(pedido({ tipologiaId: TIP }));
+      expect(r.status).toBe(422);
+      expect(await r.json()).toEqual({ erro: "A planta é grande demais (máx. 15 MB)." });
+      expect(reconhecerPlanta).not.toHaveBeenCalled();
+    });
+
+    test("422 quando o corpo lido passa de 15 MB mesmo sem content-length", async () => {
+      programarBase();
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(new Uint8Array(15 * 1024 * 1024 + 1), { headers: { "content-type": "image/png" } })));
+      const r = await POST(pedido({ tipologiaId: TIP }));
+      expect(r.status).toBe(422);
+      expect(reconhecerPlanta).not.toHaveBeenCalled();
+    });
+  });
+
+  test("422 quando a resposta do Gemini vem fora de forma", async () => {
+    const falso = preparar();
+    falso.programarResposta("imovel_tipologias", "select", { data: { id: TIP, imovel_id: IMOVEL, area: 60, planta_url: URL_PLANTA }, error: null });
+    falso.programarResposta("imovel_maquetes", "select", { data: null, error: null });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(await pngFalso(), { headers: { "content-type": "image/png" } })));
+    vi.mocked(reconhecerPlanta).mockResolvedValue({ resposta: { tipo_de_imagem: "unidade", pavimentos: "x" } as never });
+    const r = await POST(pedido({ tipologiaId: TIP }));
+    expect(r.status).toBe(422);
+    expect(await r.json()).toEqual({ erro: "Não foi possível reconhecer a planta." });
   });
 });

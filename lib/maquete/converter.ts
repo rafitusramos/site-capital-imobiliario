@@ -62,11 +62,22 @@ const compr = (a: Ponto, b: Ponto) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 const limitar = (v: number) => Math.min(1000, Math.max(0, v));
 
+const lista = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+type PavGemini = RespostaGemini["pavimentos"][number];
+
+/**
+ * `opcoes.prefixo` identifica a geração: com ele os ids dos cômodos saem `c<prefixo>-N`, para que um
+ * "gerar de novo" nunca reaproveite o id de um cômodo antigo (as fotos apontam para o id do cômodo).
+ */
 export function converterRespostaGemini(
   r: RespostaGemini,
   imagem: { largura_px: number; altura_px: number },
+  opcoes: { prefixo?: string } = {},
 ): { dados: DadosMaquete } | { erro: "PLANTA_DE_PAVIMENTO" | "SEM_GEOMETRIA" } {
-  if (r.tipo_de_imagem === "pavimento_com_varias_unidades") return { erro: "PLANTA_DE_PAVIMENTO" };
+  if (r?.tipo_de_imagem === "pavimento_com_varias_unidades") return { erro: "PLANTA_DE_PAVIMENTO" };
+  if (!Array.isArray(r?.pavimentos)) return { erro: "SEM_GEOMETRIA" };
+  const prefixo = opcoes.prefixo ?? "";
+  const idComodo = (n: number) => (prefixo ? `c${prefixo}-${n}` : `c${n}`);
 
   const { largura_px, altura_px } = imagem;
   const mpu = r.escala?.metros_por_unidade;
@@ -84,24 +95,26 @@ export function converterRespostaGemini(
   const moveis: Movel[] = [];
 
   r.pavimentos.forEach((pav, i) => {
+    if (!pav || typeof pav !== "object") return;
     const pid = `pv${i + 1}`;
     pavimentos.push({ id: pid, nome: nomeSeguro(pav.nome, `Pavimento ${i + 1}`), nivel: i, pe_direito: PE_DIREITO });
 
-    for (const c of pav.comodos ?? []) {
-      const poligono = (c.poligono ?? [])
-        .filter((p) => p.length >= 2 && p.every((n) => Number.isFinite(n)))
+    for (const c of lista<PavGemini["comodos"][number]>(pav.comodos)) {
+      if (!c || typeof c.tipo !== "string") continue;
+      const poligono = lista<number[]>(c.poligono)
+        .filter((p) => Array.isArray(p) && p.length >= 2 && p.every((n) => Number.isFinite(n)))
         .map((p) => pt(p[0], p[1]));
       if (poligono.length < 3) continue;
       comodos.push({
-        id: `c${comodos.length + 1}`,
+        id: idComodo(comodos.length + 1),
         pavimento_id: pid,
         nome: nomeSeguro(c.nome, `Cômodo ${comodos.length + 1}`),
-        tipo: tipoDoComodo(c.tipo, c.nome),
+        tipo: tipoDoComodo(c.tipo, typeof c.nome === "string" ? c.nome : ""),
         poligono,
       });
     }
-    for (const w of pav.paredes ?? []) {
-      if (![w.x1, w.y1, w.x2, w.y2].every(Number.isFinite)) continue;
+    for (const w of lista<PavGemini["paredes"][number]>(pav.paredes)) {
+      if (!w || ![w.x1, w.y1, w.x2, w.y2].every(Number.isFinite)) continue;
       const wa = pt(w.x1, w.y1);
       const wb = pt(w.x2, w.y2);
       if (compr(wa, wb) < COMPRIMENTO_MIN) continue;
@@ -114,8 +127,8 @@ export function converterRespostaGemini(
         externa: !!w.externa,
       });
     }
-    for (const a of pav.aberturas ?? []) {
-      if (![a.x1, a.y1, a.x2, a.y2].every(Number.isFinite)) continue;
+    for (const a of lista<PavGemini["aberturas"][number]>(pav.aberturas)) {
+      if (!a || typeof a.tipo !== "string" || ![a.x1, a.y1, a.x2, a.y2].every(Number.isFinite)) continue;
       const oa = pt(a.x1, a.y1);
       const ob = pt(a.x2, a.y2);
       if (compr(oa, ob) < COMPRIMENTO_MIN) continue;
@@ -127,8 +140,8 @@ export function converterRespostaGemini(
         b: ob,
       });
     }
-    for (const m of pav.moveis ?? []) {
-      if (!m.caixa || m.caixa.length !== 4 || !m.caixa.every(Number.isFinite)) continue;
+    for (const m of lista<PavGemini["moveis"][number]>(pav.moveis)) {
+      if (!m || typeof m.tipo !== "string" || !Array.isArray(m.caixa) || m.caixa.length !== 4 || !m.caixa.every(Number.isFinite)) continue;
       const [x1, y1, x2, y2] = m.caixa;
       const [ax, ay] = pt(Math.min(x1, x2), Math.min(y1, y2));
       const [bx, by] = pt(Math.max(x1, x2), Math.max(y1, y2));

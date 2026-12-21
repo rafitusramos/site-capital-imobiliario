@@ -37,6 +37,13 @@ describe("configGemini", () => {
 });
 
 describe("reconhecerPlanta", () => {
+  test("o limite de tempo é de 100 s (cabe no maxDuration de 120 s da rota)", async () => {
+    const espiao = vi.spyOn(AbortSignal, "timeout");
+    vi.mocked(fetch).mockResolvedValue(respostaOk(JSON.stringify({ pavimentos: [] })));
+    await reconhecerPlanta(imagem, "image/webp", cfg);
+    expect(espiao).toHaveBeenCalledWith(100_000);
+  });
+
   test("manda a chave no header, nunca na URL, com schema e imagem em base64", async () => {
     const f = vi.mocked(fetch);
     f.mockResolvedValue(respostaOk(JSON.stringify({ tipo_de_imagem: "unidade", pavimentos: [] })));

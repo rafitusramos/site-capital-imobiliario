@@ -3,7 +3,7 @@ import { PROMPT_PLANTA, SCHEMA_RESPOSTA } from "./prompt";
 import type { RespostaGemini } from "./tipos";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
-const TEMPO_MAXIMO_MS = 110_000;
+const TEMPO_MAXIMO_MS = 100_000;
 
 type Cfg = { chave: string; modelo: string };
 
