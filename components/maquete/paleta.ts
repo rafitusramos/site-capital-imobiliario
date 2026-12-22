@@ -11,6 +11,8 @@ export const PALETA = {
   branco: "#fcfaf4",
   /** Tampa da parede (face de cima): areia mais escura, para o corte ler como seção. */
   tampa: "#a89d88",
+  /** Topo da laje-base: neutro claro, um tom abaixo do marfim, para os vãos entre cômodos não virarem buraco preto. */
+  baseTopo: "#d6cfbf",
   /** Cores-base das texturas de piso (desenhadas em canvas, ver texturas.ts). */
   pisoMadeira: "#b98f5e",
   pisoMadeiraJunta: "#8f6a40",

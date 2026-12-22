@@ -15,7 +15,7 @@ const POR_TIPO: Record<string, Acabamento> = {
 
 /** Madeira é o padrão: sala, dormitório, suíte, closet, circulação, outro e qualquer tipo desconhecido. */
 export function acabamentoDoPiso(tipo: string): Acabamento {
-  return Object.hasOwn(POR_TIPO, tipo) ? POR_TIPO[tipo] : "madeira";
+  return Object.prototype.hasOwnProperty.call(POR_TIPO, tipo) ? POR_TIPO[tipo] : "madeira";
 }
 
 /** Metros cobertos por uma repetição da textura. */

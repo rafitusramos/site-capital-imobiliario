@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { RoundedBox } from "@react-three/drei";
 import { pecasDoMovel, type Peca } from "@/lib/maquete/pecas-moveis";
 import type { Movel } from "@/lib/maquete/tipos";
@@ -74,20 +75,30 @@ function PecaMovel({ peca, opacidade }: { peca: Peca; opacidade: number }) {
   }
 }
 
+/** Um móvel; as peças (com a passada de faces coplanares) só mudam com tipo e medidas. */
+function MovelNaCena({ movel: m, opacidade }: { movel: Movel; opacidade: number }) {
+  const pecas = useMemo(
+    () => pecasDoMovel(m.tipo, m.largura, m.profundidade),
+    [m.tipo, m.largura, m.profundidade],
+  );
+  return (
+    <group
+      position={[m.centro[0], 0, m.centro[1]]}
+      // Imagem: Y para baixo, sentido horário; cena: y → Z, então o giro em Y inverte.
+      rotation={[0, (-m.rotacao_graus * Math.PI) / 180, 0]}
+    >
+      {pecas.map((peca, i) => (
+        <PecaMovel key={i} peca={peca} opacidade={opacidade} />
+      ))}
+    </group>
+  );
+}
+
 export function Moveis({ moveis, opacidade }: Props) {
   return (
     <>
       {moveis.map((m) => (
-        <group
-          key={m.id}
-          position={[m.centro[0], 0, m.centro[1]]}
-          // Imagem: Y para baixo, sentido horário; cena: y → Z, então o giro em Y inverte.
-          rotation={[0, (-m.rotacao_graus * Math.PI) / 180, 0]}
-        >
-          {pecasDoMovel(m.tipo, m.largura, m.profundidade).map((peca, i) => (
-            <PecaMovel key={i} peca={peca} opacidade={opacidade} />
-          ))}
-        </group>
+        <MovelNaCena key={m.id} movel={m} opacidade={opacidade} />
       ))}
     </>
   );

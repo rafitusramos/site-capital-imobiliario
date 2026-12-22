@@ -33,6 +33,11 @@ export function paredeEmCorte(
   return sc * sa < 0;
 }
 
+/** Altura do corte nunca passa do pé-direito (pavimento baixo não "cresce" ao cortar). */
+export function alturaDeCorte(peDireito: number): number {
+  return Math.min(ALTURA_CORTE, peDireito);
+}
+
 /** Recorta o bloco em y ≤ limite. `null` se nada sobra. */
 export function faixaVisivel(bloco: Bloco, limite: number): { y0: number; y1: number } | null {
   const meia = bloco.tamanho[1] / 2;

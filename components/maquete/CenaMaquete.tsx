@@ -38,18 +38,6 @@ export interface CenaMaqueteProps {
 
 const OPACIDADE_ACIMA = 0.15;
 
-/** Identificador estável por objeto `dados`: muda quando o editor devolve um novo. */
-const IDS_DE_DADOS = new WeakMap<object, number>();
-let proximoIdDeDados = 0;
-function idDeDados(dados: DadosMaquete): number {
-  let id = IDS_DE_DADOS.get(dados);
-  if (id === undefined) {
-    id = ++proximoIdDeDados;
-    IDS_DE_DADOS.set(dados, id);
-  }
-  return id;
-}
-
 function pavimentoSelecionado(dados: DadosMaquete, estado: EstadoNavegacao): string | undefined {
   if (estado.modo === "visao_geral") return estado.pavimentoId;
   return dados.comodos.find((c) => c.id === estado.comodoId)?.pavimento_id;
@@ -82,7 +70,6 @@ function Pavimentos({
   );
 
   const limites = useMemo(() => limitesDaPlanta(dados), [dados]);
-  const versaoDosDados = useMemo(() => idDeDados(dados), [dados]);
   const pavimentoMaisBaixo = useMemo(
     () =>
       dados.pavimentos.reduce<(typeof dados.pavimentos)[number] | undefined>(
@@ -118,17 +105,18 @@ function Pavimentos({
           </group>
         );
       })}
-      {/* frames={1}: a sombra de contato é cozida uma vez por versão de `dados` (a key a refaz a cada
-          edição no editor) e quando troca o pavimento selecionado (os demais ficam fantasmas). */}
+      {/* frames={1}: o drei zera o contador no corpo do componente, então cada re-render (nova
+          `dados`, troca de pavimento) recozinha um quadro. Sem `key`: remontar vazaria o alvo de
+          render da sombra na GPU. */}
       <ContactShadows
-        key={`${versaoDosDados}:${selecionado ?? ""}`}
         frames={1}
         position={[
           (limites.minX + limites.maxX) / 2,
           (camadas.find((c) => c.pav.id === pavimentoMaisBaixo)?.base ?? 0) - ESPESSURA_BASE - 0.01,
           (limites.minZ + limites.maxZ) / 2,
         ]}
-        scale={tamanhoDaPlanta(limites) * 1.6}
+        // Arredondado a 0,5 m: arrastar parede por pouco não realoca o alvo de render.
+        scale={Math.ceil((tamanhoDaPlanta(limites) * 1.6) / 0.5) * 0.5}
         opacity={0.35}
         blur={2.4}
         far={1.5}
@@ -214,13 +202,13 @@ function Luzes({ dados }: { dados: DadosMaquete }) {
   const alvo = useMemo(() => new Object3D(), []);
   return (
     <>
-      <ambientLight intensity={0.3} color={PALETA.branco} />
-      <hemisphereLight args={[PALETA.ceuQuente, PALETA.areia, 0.6]} />
+      <ambientLight intensity={0.5} color={PALETA.branco} />
+      <hemisphereLight args={[PALETA.ceuQuente, PALETA.areia, 0.85]} />
       <primitive object={alvo} position={[cx, 0, cz]} />
       <directionalLight
         target={alvo}
         castShadow
-        intensity={1.4}
+        intensity={1.2}
         color={PALETA.solQuente}
         position={[cx + t, t * 1.6, cz + t * 0.6]}
         shadow-mapSize={[2048, 2048]}

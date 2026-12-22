@@ -10,7 +10,7 @@ import { PALETA } from "./paleta";
 export const FOLGA_BASE = 0.3;
 
 /**
- * Laje escura sob o pavimento mais baixo, com o topo em y = 0 do grupo do pavimento.
+ * Laje sob o pavimento mais baixo, com o topo em y = 0 do grupo do pavimento.
  * Dá a leitura de "maquete sobre uma base" e recebe a sombra das paredes.
  */
 export function Base({ dados }: { dados: DadosMaquete }) {
@@ -27,7 +27,15 @@ export function Base({ dados }: { dados: DadosMaquete }) {
   return (
     <mesh position={[cx, -ESPESSURA_BASE / 2, cz]} receiveShadow raycast={() => null}>
       <boxGeometry args={[largura, ESPESSURA_BASE, profundidade]} />
-      <meshStandardMaterial color={PALETA.abissal} roughness={0.85} />
+      {/* Faces do BoxGeometry: +x, -x, +y (topo), -y, +z, -z. Só as laterais são escuras. */}
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <meshStandardMaterial
+          key={i}
+          attach={`material-${i}`}
+          color={i === 2 ? PALETA.baseTopo : PALETA.abissal}
+          roughness={0.85}
+        />
+      ))}
     </mesh>
   );
 }

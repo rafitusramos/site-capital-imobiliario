@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { MeshStandardMaterial, type Mesh } from "three";
-import { ALTURA_CORTE, DURACAO_CORTE_MS, faixaVisivel, paredeEmCorte } from "@/lib/maquete/corte";
+import { DURACAO_CORTE_MS, alturaDeCorte, faixaVisivel, paredeEmCorte } from "@/lib/maquete/corte";
 import type { Bloco } from "@/lib/maquete/geometria";
 import { prefereMovimentoReduzido } from "./camera";
 import { PALETA } from "./paleta";
@@ -26,8 +26,15 @@ export function Paredes({ blocos, opacidade, alvo, peDireito }: Props) {
   const limites = useRef<number[]>([]);
   const imediato = useRef(false);
 
+  // Lê a preferência ao vivo: quem liga "reduzir movimento" com a página aberta vale já.
   useEffect(() => {
     imediato.current = prefereMovimentoReduzido();
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const aoMudar = (ev: MediaQueryListEvent) => {
+      imediato.current = ev.matches;
+    };
+    mq.addEventListener("change", aoMudar);
+    return () => mq.removeEventListener("change", aoMudar);
   }, []);
 
   const materiais = useMemo(() => {
@@ -53,17 +60,18 @@ export function Paredes({ blocos, opacidade, alvo, peDireito }: Props) {
 
   useFrame((state, delta) => {
     const cam: [number, number] = [state.camera.position.x, state.camera.position.z];
-    // Alvo vivo do OrbitControls (muda com o pan e durante a transição de 600 ms);
-    // a prop `alvo` só vale enquanto os controles não existem.
+    // Alvo vivo do OrbitControls (o pan está desligado, mas o alvo muda durante a transição
+    // de câmera); a prop `alvo` só vale enquanto os controles não existem.
     const ctl = state.controls as { target?: { x: number; z: number } } | null;
     const alvoVivo: [number, number] = ctl?.target ? [ctl.target.x, ctl.target.z] : alvo;
-    const passo = ((peDireito - ALTURA_CORTE) * delta * 1000) / DURACAO_CORTE_MS;
+    const alturaCorte = alturaDeCorte(peDireito);
+    const passo = ((peDireito - alturaCorte) * delta * 1000) / DURACAO_CORTE_MS;
     blocos.forEach((b, i) => {
       const malha = malhas.current[i];
       if (!malha) return;
-      const corte = paredeEmCorte(b, cam, alvoVivo,emCorte.current[i] ?? false);
+      const corte = paredeEmCorte(b, cam, alvoVivo, emCorte.current[i] ?? false);
       emCorte.current[i] = corte;
-      const meta = corte ? ALTURA_CORTE : peDireito;
+      const meta = corte ? alturaCorte : peDireito;
       const atual = limites.current[i] ?? peDireito;
       let proximo = meta;
       if (!imediato.current) {

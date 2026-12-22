@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { faixaVisivel, paredeEmCorte } from "@/lib/maquete/corte";
+import { alturaDeCorte, faixaVisivel, paredeEmCorte } from "@/lib/maquete/corte";
 import type { Bloco } from "@/lib/maquete/geometria";
 
 const horizontal: Bloco = { centro: [0, 1.35, 0], tamanho: [4, 2.7, 0.15], rotacaoY: 0 };
@@ -23,6 +23,13 @@ describe("paredeEmCorte", () => {
   it("alvo sobre a linha devolve o estado anterior", () => {
     expect(paredeEmCorte(horizontal, [0, 10], [0, 0], false)).toBe(false);
     expect(paredeEmCorte(horizontal, [0, 10], [0, 0], true)).toBe(true);
+  });
+});
+
+describe("alturaDeCorte", () => {
+  it("usa a altura padrão e nunca passa do pé-direito", () => {
+    expect(alturaDeCorte(2.7)).toBe(1.0);
+    expect(alturaDeCorte(0.8)).toBe(0.8);
   });
 });
 
