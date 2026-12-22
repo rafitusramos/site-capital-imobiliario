@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { DoubleSide, Shape } from "three";
+import { TAMANHO_TEXTURA_M, acabamentoDoPiso } from "@/lib/maquete/acabamentos";
 import type { Comodo } from "@/lib/maquete/tipos";
+import { texturaDoPiso } from "./texturas";
 import { centroDoComodo } from "@/lib/maquete/geometria";
 import { Html } from "@react-three/drei";
 import { PALETA } from "./paleta";
@@ -36,6 +38,16 @@ function Piso({
     return s;
   }, [comodo.poligono]);
 
+  // Uma cópia por cômodo: a imagem é compartilhada, só a repetição (1 volta = TAMANHO_TEXTURA_M) muda.
+  const mapa = useMemo(() => {
+    const acab = acabamentoDoPiso(comodo.tipo);
+    const t = texturaDoPiso(acab).clone();
+    t.repeat.set(1 / TAMANHO_TEXTURA_M[acab], 1 / TAMANHO_TEXTURA_M[acab]);
+    t.needsUpdate = true;
+    return t;
+  }, [comodo.tipo]);
+  useEffect(() => () => mapa.dispose(), [mapa]);
+
   return (
     <mesh
       rotation={[Math.PI / 2, 0, 0]}
@@ -62,8 +74,9 @@ function Piso({
     >
       <shapeGeometry args={[forma]} />
       <meshStandardMaterial
-        color={destacado ? PALETA.bronze : PALETA.areia}
-        roughness={0.95}
+        map={mapa}
+        color={destacado ? PALETA.bronze : PALETA.branco}
+        roughness={0.9}
         side={DoubleSide}
         transparent={opacidade < 1}
         opacity={opacidade}

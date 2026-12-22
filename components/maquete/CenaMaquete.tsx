@@ -2,9 +2,10 @@
 
 import { Component, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { ContactShadows, OrbitControls } from "@react-three/drei";
 import { Object3D } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { ESPESSURA_BASE } from "@/lib/maquete/acabamentos";
 import { alturaBasePavimento, blocosDeParede } from "@/lib/maquete/geometria";
 import type { EstadoNavegacao } from "@/lib/maquete/navegacao";
 import type { DadosMaquete } from "@/lib/maquete/tipos";
@@ -21,6 +22,7 @@ import {
   type Enquadramento,
   type Vetor3,
 } from "./camera";
+import { Base } from "./Base";
 import { Moveis } from "./Moveis";
 import { Paredes } from "./Paredes";
 import { PALETA } from "./paleta";
@@ -67,6 +69,16 @@ function Pavimentos({
     [dados],
   );
 
+  const limites = useMemo(() => limitesDaPlanta(dados), [dados]);
+  const pavimentoMaisBaixo = useMemo(
+    () =>
+      dados.pavimentos.reduce<(typeof dados.pavimentos)[number] | undefined>(
+        (menor, p) => (!menor || p.nivel < menor.nivel ? p : menor),
+        undefined,
+      )?.id,
+    [dados],
+  );
+
   return (
     <>
       {camadas.map(({ pav, base, blocos, comodos, moveis }) => {
@@ -74,6 +86,7 @@ function Pavimentos({
         const opacidade = acima ? OPACIDADE_ACIMA : 1;
         return (
           <group key={pav.id} position={[0, base, 0]}>
+            {pav.id === pavimentoMaisBaixo && <Base dados={dados} />}
             <Pisos
               comodos={comodos}
               destacadoId={destacadoId}
@@ -82,11 +95,28 @@ function Pavimentos({
               rotulos={emVisaoGeral && pav.id === selecionado}
               onSelecionar={onSelecionar}
             />
-            <Paredes blocos={blocos} opacidade={opacidade} alvo={alvoDoCorte} peDireito={pav.pe_direito} />
+            <Paredes
+              blocos={blocos}
+              opacidade={opacidade}
+              alvo={alvoDoCorte}
+              peDireito={pav.pe_direito}
+            />
             <Moveis moveis={moveis} opacidade={opacidade} />
           </group>
         );
       })}
+      <ContactShadows
+        position={[
+          (limites.minX + limites.maxX) / 2,
+          (camadas.find((c) => c.pav.id === pavimentoMaisBaixo)?.base ?? 0) - ESPESSURA_BASE - 0.01,
+          (limites.minZ + limites.maxZ) / 2,
+        ]}
+        scale={tamanhoDaPlanta(limites) * 1.6}
+        opacity={0.35}
+        blur={2.4}
+        far={1.5}
+        resolution={512}
+      />
     </>
   );
 }
@@ -167,7 +197,8 @@ function Luzes({ dados }: { dados: DadosMaquete }) {
   const alvo = useMemo(() => new Object3D(), []);
   return (
     <>
-      <ambientLight intensity={0.7} color={PALETA.branco} />
+      <ambientLight intensity={0.3} color={PALETA.branco} />
+      <hemisphereLight args={[PALETA.ceuQuente, PALETA.areia, 0.6]} />
       <primitive object={alvo} position={[cx, 0, cz]} />
       <directionalLight
         target={alvo}
@@ -214,7 +245,13 @@ function temWebGL(): boolean {
   }
 }
 
-export function CenaMaquete({ dados, estado, destacadoId, onSelecionar, onSemWebGL }: CenaMaqueteProps) {
+export function CenaMaquete({
+  dados,
+  estado,
+  destacadoId,
+  onSelecionar,
+  onSemWebGL,
+}: CenaMaqueteProps) {
   const semWebGL = useRef(onSemWebGL);
   useEffect(() => {
     semWebGL.current = onSemWebGL;
@@ -247,7 +284,12 @@ export function CenaMaquete({ dados, estado, destacadoId, onSelecionar, onSemWeb
       >
         <color attach="background" args={[PALETA.marfim]} />
         <Luzes dados={dados} />
-        <Pavimentos dados={dados} estado={estado} destacadoId={destacadoId} onSelecionar={onSelecionar} />
+        <Pavimentos
+          dados={dados}
+          estado={estado}
+          destacadoId={destacadoId}
+          onSelecionar={onSelecionar}
+        />
         <ControleCamera dados={dados} estado={estado} />
       </Canvas>
     </Limite>

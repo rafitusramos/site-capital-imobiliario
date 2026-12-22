@@ -53,11 +53,15 @@ export function Paredes({ blocos, opacidade, alvo, peDireito }: Props) {
 
   useFrame((state, delta) => {
     const cam: [number, number] = [state.camera.position.x, state.camera.position.z];
+    // Alvo vivo do OrbitControls (muda com o pan e durante a transição de 600 ms);
+    // a prop `alvo` só vale enquanto os controles não existem.
+    const ctl = state.controls as { target?: { x: number; z: number } } | null;
+    const alvoVivo: [number, number] = ctl?.target ? [ctl.target.x, ctl.target.z] : alvo;
     const passo = ((peDireito - ALTURA_CORTE) * delta * 1000) / DURACAO_CORTE_MS;
     blocos.forEach((b, i) => {
       const malha = malhas.current[i];
       if (!malha) return;
-      const corte = paredeEmCorte(b, cam, alvo, emCorte.current[i] ?? false);
+      const corte = paredeEmCorte(b, cam, alvoVivo,emCorte.current[i] ?? false);
       emCorte.current[i] = corte;
       const meta = corte ? ALTURA_CORTE : peDireito;
       const atual = limites.current[i] ?? peDireito;

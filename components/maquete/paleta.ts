@@ -11,4 +11,14 @@ export const PALETA = {
   branco: "#fcfaf4",
   /** Tampa da parede (face de cima): areia mais escura, para o corte ler como seção. */
   tampa: "#a89d88",
+  /** Cores-base das texturas de piso (desenhadas em canvas, ver texturas.ts). */
+  pisoMadeira: "#b98f5e",
+  pisoMadeiraJunta: "#8f6a40",
+  pisoCeramica: "#e4dfd3",
+  pisoRejunte: "#f7f4ec",
+  pisoDeck: "#a8815a",
+  pisoDeckJunta: "#6f5237",
+  pisoCimento: "#bdb8ae",
+  /** Céu da luz hemisférica (branco quente). */
+  ceuQuente: "#fff4e2",
 } as const;
