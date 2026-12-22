@@ -1,5 +1,6 @@
 import "server-only";
 import { PROMPT_PLANTA, SCHEMA_RESPOSTA } from "./prompt";
+import { lerImagemDaResposta } from "./fotos-ia";
 import type { RespostaGemini } from "./tipos";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -64,4 +65,65 @@ export async function reconhecerPlanta(
     console.error("[maquete] resposta do Gemini ilegível:", e instanceof Error ? e.message : "erro");
     return { erro: "GEMINI_FALHOU" };
   }
+}
+
+type ResultadoFoto = { imagem: { mime: string; base64: string } } | { erro: "GEMINI_FALHOU" | "GEMINI_TEMPO" | "SEM_IMAGEM" };
+
+/**
+ * Gera a foto de um cômodo. `entradas[0]` é a vista 3D (layout); as demais, referências de estilo.
+ * Mesma regra de `reconhecerPlanta`: chave só no header; logs sem chave nem corpo.
+ */
+export async function gerarFotoComodo(
+  entradas: { mime: string; dados: Uint8Array }[],
+  prompt: string,
+  cfg: Cfg,
+): Promise<ResultadoFoto> {
+  const corpo = {
+    contents: [
+      {
+        parts: [
+          ...entradas.map((e) => ({ inline_data: { mime_type: e.mime, data: Buffer.from(e.dados).toString("base64") } })),
+          { text: prompt },
+        ],
+      },
+    ],
+    generationConfig: { responseModalities: ["IMAGE"] },
+  };
+
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/${encodeURIComponent(cfg.modelo)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.chave },
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(TEMPO_MAXIMO_MS),
+    });
+  } catch (e) {
+    const nome = e instanceof Error ? e.name : "";
+    if (nome === "AbortError" || nome === "TimeoutError") {
+      console.error("[maquete] Gemini (imagem) excedeu o tempo.");
+      return { erro: "GEMINI_TEMPO" };
+    }
+    console.error("[maquete] falha de rede ao chamar o Gemini (imagem):", nome || "erro");
+    return { erro: "GEMINI_FALHOU" };
+  }
+
+  if (!res.ok) {
+    console.error("[maquete] Gemini (imagem) respondeu com status", res.status);
+    return { erro: "GEMINI_FALHOU" };
+  }
+
+  let json: unknown;
+  try {
+    json = await res.json();
+  } catch (e) {
+    console.error("[maquete] resposta do Gemini (imagem) ilegível:", e instanceof Error ? e.name : "erro");
+    return { erro: "GEMINI_FALHOU" };
+  }
+  const imagem = lerImagemDaResposta(json);
+  if (!imagem) {
+    console.error("[maquete] Gemini (imagem) não devolveu imagem.");
+    return { erro: "SEM_IMAGEM" };
+  }
+  return { imagem };
 }

@@ -10,3 +10,17 @@ export function configGemini(): { chave: string; modelo: string } | null {
   const modelo = process.env.GEMINI_MODELO?.trim() || MODELO_PADRAO;
   return { chave, modelo };
 }
+
+/**
+ * Modelo de imagem (foto do cômodo por IA). Aceita imagens de entrada e devolve imagem pelo
+ * `generateContent`. Nomes e lista atual: https://ai.google.dev/gemini-api/docs/image-generation
+ * Troque sem deploy por `GEMINI_MODELO_IMAGEM` se o Google renomear ou aposentar o modelo.
+ */
+export const MODELO_IMAGEM_PADRAO = "gemini-2.5-flash-image";
+
+/** Config do Gemini de imagem; `null` sem a chave (a mesma `GEMINI_API_KEY`). */
+export function configGeminiImagem(): { chave: string; modelo: string } | null {
+  const chave = process.env.GEMINI_API_KEY?.trim();
+  if (!chave) return null;
+  return { chave, modelo: process.env.GEMINI_MODELO_IMAGEM?.trim() || MODELO_IMAGEM_PADRAO };
+}

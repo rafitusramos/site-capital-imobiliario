@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { configGemini } from "@/lib/maquete/config";
-import { reconhecerPlanta } from "@/lib/maquete/gemini";
+import { MODELO_IMAGEM_PADRAO, configGemini, configGeminiImagem } from "@/lib/maquete/config";
+import { gerarFotoComodo, reconhecerPlanta } from "@/lib/maquete/gemini";
 import { SCHEMA_RESPOSTA } from "@/lib/maquete/prompt";
 
 const CHAVE = "chave-secreta-de-teste-123";
@@ -122,5 +122,76 @@ describe("SCHEMA_RESPOSTA", () => {
     const s = JSON.stringify(SCHEMA_RESPOSTA);
     expect(s).toContain('"enum"');
     expect(s).toContain("cama_casal");
+  });
+});
+
+describe("configGeminiImagem", () => {
+  test("null sem a chave", () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    expect(configGeminiImagem()).toBeNull();
+  });
+  test("modelo padrão e override por GEMINI_MODELO_IMAGEM", () => {
+    vi.stubEnv("GEMINI_API_KEY", CHAVE);
+    vi.stubEnv("GEMINI_MODELO_IMAGEM", "");
+    expect(configGeminiImagem()).toEqual({ chave: CHAVE, modelo: MODELO_IMAGEM_PADRAO });
+    vi.stubEnv("GEMINI_MODELO_IMAGEM", "img-x");
+    expect(configGeminiImagem()?.modelo).toBe("img-x");
+  });
+});
+
+describe("gerarFotoComodo", () => {
+  const entradas = [{ mime: "image/png", dados: new Uint8Array([9, 8]) }, { mime: "image/jpeg", dados: new Uint8Array([7]) }];
+  const cfgImg = { chave: CHAVE, modelo: "img-x" };
+  const okImagem = () =>
+    new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "ok" }, { inlineData: { mimeType: "image/png", data: "QUJD" } }] } }] }));
+
+  test("chave no header, vista primeiro, modalidade IMAGE e tempo de 100 s", async () => {
+    const espiao = vi.spyOn(AbortSignal, "timeout");
+    const f = vi.mocked(fetch);
+    f.mockResolvedValue(okImagem());
+    const r = await gerarFotoComodo(entradas, "prompt", cfgImg);
+    expect(r).toEqual({ imagem: { mime: "image/png", base64: "QUJD" } });
+    const [url, init] = f.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/img-x:generateContent");
+    expect(url).not.toContain(CHAVE);
+    expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe(CHAVE);
+    const corpo = JSON.parse(init.body as string);
+    expect(corpo.generationConfig.responseModalities).toEqual(["IMAGE"]);
+    const partes = corpo.contents[0].parts;
+    expect(partes[0].inline_data).toEqual({ mime_type: "image/png", data: Buffer.from([9, 8]).toString("base64") });
+    expect(partes[1].inline_data.mime_type).toBe("image/jpeg");
+    expect(partes[2]).toEqual({ text: "prompt" });
+    expect(espiao).toHaveBeenCalledWith(100_000);
+  });
+
+  test("resposta sem imagem → SEM_IMAGEM", async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "não posso" }] } }] })));
+    expect(await gerarFotoComodo(entradas, "p", cfgImg)).toEqual({ erro: "SEM_IMAGEM" });
+  });
+
+  test("status 500 → GEMINI_FALHOU sem a chave no log", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(fetch).mockResolvedValue(new Response("x", { status: 500 }));
+    expect(await gerarFotoComodo(entradas, "p", cfgImg)).toEqual({ erro: "GEMINI_FALHOU" });
+    expect(JSON.stringify(log.mock.calls)).not.toContain(CHAVE);
+  });
+
+  test("TimeoutError → GEMINI_TEMPO", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(fetch).mockRejectedValue(new DOMException("t", "TimeoutError"));
+    expect(await gerarFotoComodo(entradas, "p", cfgImg)).toEqual({ erro: "GEMINI_TEMPO" });
+  });
+
+  test("falha de rede → GEMINI_FALHOU sem a chave no log", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(fetch).mockRejectedValue(new Error(`falha ${CHAVE}`));
+    expect(await gerarFotoComodo(entradas, "p", cfgImg)).toEqual({ erro: "GEMINI_FALHOU" });
+    expect(JSON.stringify(log.mock.calls)).not.toContain(CHAVE);
+  });
+
+  test("JSON ilegível → GEMINI_FALHOU", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(fetch).mockResolvedValue(new Response("não é json"));
+    expect(await gerarFotoComodo(entradas, "p", cfgImg)).toEqual({ erro: "GEMINI_FALHOU" });
   });
 });
