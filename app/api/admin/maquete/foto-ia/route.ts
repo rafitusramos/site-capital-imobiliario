@@ -38,11 +38,18 @@ const corpoSchema = z.object({
 
 const MIME_POR_EXTENSAO: Record<string, string> = { webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg" };
 
-function mimeDaImagem(contentType: string | null, url: string): string {
+const MIMES_ACEITOS = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+/** Só png/jpeg/webp seguem ao Gemini; outro tipo (svg, gif…) devolve `null` e a referência é ignorada. */
+function mimeDaImagem(contentType: string | null, url: string): string | null {
   const ct = contentType?.split(";")[0].trim().toLowerCase();
-  if (ct && ct.startsWith("image/")) return ct;
-  const ext = new URL(url).pathname.split(".").pop()?.toLowerCase() ?? "";
-  return MIME_POR_EXTENSAO[ext] ?? "image/jpeg";
+  let mime: string;
+  if (ct && ct.startsWith("image/")) mime = ct;
+  else {
+    const ext = new URL(url).pathname.split(".").pop()?.toLowerCase() ?? "";
+    mime = MIME_POR_EXTENSAO[ext] ?? "image/jpeg";
+  }
+  return MIMES_ACEITOS.has(mime) ? mime : null;
 }
 
 /** Lê o corpo em fluxo e aborta ao passar do teto (não confia só no content-length). */
@@ -82,7 +89,9 @@ async function baixarReferencia(url: string): Promise<{ mime: string; dados: Uin
     if (!r.ok) throw new Error(`status ${r.status}`);
     const dados = await lerCorpoLimitado(r, REFERENCIA_MAX_BYTES);
     if (dados.byteLength === 0) throw new Error("corpo vazio");
-    return { mime: mimeDaImagem(r.headers.get("content-type"), url), dados };
+    const mime = mimeDaImagem(r.headers.get("content-type"), url);
+    if (!mime) throw new Error("tipo de imagem não aceito");
+    return { mime, dados };
   } catch (e) {
     console.error("[maquete] referência de foto IA ignorada:", e instanceof Error ? e.message || e.name : "erro");
     return null;

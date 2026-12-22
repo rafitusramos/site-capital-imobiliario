@@ -96,7 +96,8 @@ export function montarPromptFoto(c: {
     linhas.push("As demais imagens são referência de estilo (materiais, cores, iluminação e acabamento); copie o estilo, não o layout delas.");
   }
   linhas.push(
-    "Luz natural suave, ambiente limpo e organizado, acabamento de empreendimento imobiliário, ponto de vista de câmera semelhante ao da imagem 1.",
+    "Luz natural suave, ambiente limpo e organizado, acabamento de empreendimento imobiliário, ponto de vista de câmera semelhante ao da imagem 1, em enquadramento horizontal.",
+    "Não invente janelas nem portas que não existem na imagem 1.",
     "Imagem sem pessoas, sem texto, sem logotipos e sem marca d'água.",
   );
   return linhas.join("\n");

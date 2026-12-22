@@ -44,6 +44,7 @@ describe("cameraDaVista", () => {
     const { posicao } = cameraDaVista(comodo(l));
     expect(Number.isFinite(posicao[0]) && Number.isFinite(posicao[2])).toBe(true);
     expect(posicao[1]).toBeCloseTo(1.6);
+    expect(pontoNoPoligono(naPlanta(posicao), l)).toBe(true);
   });
 
   it("triângulo: posição dentro", () => {

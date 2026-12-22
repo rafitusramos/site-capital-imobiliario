@@ -157,6 +157,7 @@ describe("gerarFotoComodo", () => {
     expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe(CHAVE);
     const corpo = JSON.parse(init.body as string);
     expect(corpo.generationConfig.responseModalities).toEqual(["IMAGE"]);
+    expect(corpo.generationConfig.imageConfig).toEqual({ aspectRatio: "4:3" });
     const partes = corpo.contents[0].parts;
     expect(partes[0].inline_data).toEqual({ mime_type: "image/png", data: Buffer.from([9, 8]).toString("base64") });
     expect(partes[1].inline_data.mime_type).toBe("image/jpeg");

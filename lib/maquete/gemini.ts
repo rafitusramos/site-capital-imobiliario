@@ -87,7 +87,9 @@ export async function gerarFotoComodo(
         ],
       },
     ],
-    generationConfig: { responseModalities: ["IMAGE"] },
+    // `imageConfig.aspectRatio` ("4:3" é valor aceito): doc oficial
+    // https://ai.google.dev/gemini-api/docs/generate-content/image-generation
+    generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "4:3" } },
   };
 
   let res: Response;

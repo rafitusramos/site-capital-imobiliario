@@ -170,6 +170,17 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
       expect(vi.mocked(gerarFotoComodo).mock.calls[0][0]).toHaveLength(2); // vista + ok
     });
 
+    test("referência com tipo que não é png/jpeg/webp (ex.: svg, gif) é ignorada com console.error", async () => {
+      cfgRef();
+      const f = vi.fn(async (url: string) =>
+        url.endsWith("ruim.webp") ? new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/svg+xml" } }) : png(),
+      );
+      vi.stubGlobal("fetch", f);
+      expect((await POST(pedido(corpoOk))).status).toBe(200);
+      expect(vi.mocked(gerarFotoComodo).mock.calls[0][0]).toHaveLength(2); // vista + ok
+      expect(console.error).toHaveBeenCalled();
+    });
+
     test("content-length acima do teto: ignorada sem ler o corpo", async () => {
       cfgRef();
       const pull = vi.fn();

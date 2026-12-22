@@ -61,6 +61,9 @@ function carregarAviso() {
   return avisoPromise;
 }
 
+// Atenção: este ramo só vale para uma remarcação futura. O backfill atual pula
+// arquivos que já têm original no bucket privado, e todo `ia-*` nasce com
+// original (enviarImagem grava o original antes do publicado).
 function ehArquivoIlustrativo(caminho) {
   return (caminho.split("/").pop() ?? "").startsWith("ia-");
 }

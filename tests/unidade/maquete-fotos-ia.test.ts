@@ -86,6 +86,11 @@ describe("montarPromptFoto", () => {
     expect(p).toContain("sem pessoas");
     expect(p).toContain("sem texto");
   });
+  test("pede enquadramento horizontal e proíbe inventar janelas ou portas", () => {
+    const p = montarPromptFoto(base);
+    expect(p).toContain("enquadramento horizontal");
+    expect(p).toContain("invente janelas nem portas que não existem na imagem 1");
+  });
   test("sem referências não fala de imagens de referência de estilo", () => {
     expect(montarPromptFoto({ ...base, comReferencias: false })).not.toMatch(/referência/i);
     expect(montarPromptFoto(base)).toMatch(/referência/i);
