@@ -105,7 +105,10 @@ function Pavimentos({
           </group>
         );
       })}
+      {/* frames={1}: a sombra de contato é cozida uma vez; a chave refaz se a planta mudar. */}
       <ContactShadows
+        key={`${limites.minX}:${limites.maxX}:${limites.minZ}:${limites.maxZ}:${camadas.length}:${dados.moveis.length}`}
+        frames={1}
         position={[
           (limites.minX + limites.maxX) / 2,
           (camadas.find((c) => c.pav.id === pavimentoMaisBaixo)?.base ?? 0) - ESPESSURA_BASE - 0.01,
@@ -204,7 +207,7 @@ function Luzes({ dados }: { dados: DadosMaquete }) {
         target={alvo}
         castShadow
         intensity={1.4}
-        color="#fff4e2"
+        color={PALETA.solQuente}
         position={[cx + t, t * 1.6, cz + t * 0.6]}
         shadow-mapSize={[2048, 2048]}
         shadow-radius={4}
