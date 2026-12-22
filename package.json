@@ -22,6 +22,8 @@
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "@sparticuz/chromium": "153.0.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
@@ -37,6 +39,7 @@
     "resend": "^6.37.0",
     "server-only": "^0.0.1",
     "sharp": "^0.35.5",
+    "three": "^0.188.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -46,6 +49,7 @@
     "@types/node": "^26.1.1",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
+    "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^4.1.12",
     "autoprefixer": "^10.5.4",
     "eslint": "^9.39.5",

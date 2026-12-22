@@ -12,6 +12,8 @@ import Image from "next/image";
 import { ehImagemOtimizavel } from "@/lib/imoveis/imagem-otimizada";
 import { Carrossel } from "@/components/imoveis/Carrossel";
 import { GaleriaPlantas } from "@/components/imoveis/GaleriaPlantas";
+import { BotaoMaquete } from "@/components/maquete/BotaoMaquete";
+import { getMaquetesPublicadas } from "@/lib/queries/maquetes";
 import { LeadImovelModal } from "@/components/imoveis/LeadImovelModal";
 import { ImovelCard } from "@/components/imoveis/ImovelCard";
 import { obterIcone } from "@/components/imoveis/icones";
@@ -323,13 +325,22 @@ export default async function PaginaImovel({ params }: PaginaImovelProps) {
   // 308 para a listagem, nunca 404: preserva links e ranking de imóvel vendido.
   if (!imovel) permanentRedirect(DESTINO_IMOVEL_AUSENTE);
 
-  const relacionados = imovel.cidade
-    ? await getImoveisRelacionados(imovel.id, imovel.cidade, 3)
-    : [];
-  // Jornada completa do empreendimento: todas as fases ativas do banco, na
-  // ordem cadastrada — não só as "em uso" entre os imóveis publicados (essa
-  // regra vale para os chips de filtro da home, não para a timeline da LP).
-  const { fases } = await getTiposEFases();
+  // Em paralelo: relacionados, fases e maquetes publicadas. A consulta de
+  // maquete nunca lança (devolve [] antes da migration 044) e só vale para
+  // lançamento.
+  const [relacionados, { fases }, maquetes] = await Promise.all([
+    imovel.cidade ? getImoveisRelacionados(imovel.id, imovel.cidade, 3) : Promise.resolve([]),
+    // Jornada completa do empreendimento: todas as fases ativas do banco, na
+    // ordem cadastrada — não só as "em uso" entre os imóveis publicados (essa
+    // regra vale para os chips de filtro da home, não para a timeline da LP).
+    getTiposEFases(),
+    imovel.modalidade === "lancamento" ? getMaquetesPublicadas(imovel.id) : Promise.resolve([]),
+  ]);
+  const maquetePorTipologia = new Map(maquetes.map((m) => [m.tipologia_id, m.id]));
+  const maquetesComNome = imovel.tipologias.flatMap((t) => {
+    const id = maquetePorTipologia.get(t.id);
+    return id ? [{ id, nome: t.nome }] : [];
+  });
 
   const imagensEmpreendimento = imovel.imagens.filter((img) => img.grupo === "empreendimento");
   const imagensDecorado = imovel.imagens.filter((img) => img.grupo === "decorado");
@@ -736,6 +747,29 @@ export default async function PaginaImovel({ params }: PaginaImovelProps) {
           <section id="plantas">
             <div className="wrap">
               <h2 className="eyebrow reveal">Plantas e quadro de áreas</h2>
+              {maquetesComNome.length > 0 ? (
+                <div className="mq-entrada" role="group" aria-label="Maquete 3D">
+                  {maquetesComNome.length === 1 ? (
+                    <BotaoMaquete
+                      maqueteId={maquetesComNome[0].id}
+                      imovelSlug={imovel.slug}
+                      rotulo="Maquete 3D"
+                      className="mq-botao mq-botao-grande"
+                    />
+                  ) : (
+                    <>
+                      <span className="mq-entrada-titulo">Maquete 3D</span>
+                      <ul className="mq-entrada-lista">
+                        {maquetesComNome.map((m) => (
+                          <li key={m.id}>
+                            <BotaoMaquete maqueteId={m.id} imovelSlug={imovel.slug} rotulo={m.nome} />
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              ) : null}
             </div>
             {imagensPlanta.length > 0 ? (
               /* Só seguro porque `.visivel` agora zera o `will-change` (lp.css):
@@ -766,7 +800,17 @@ export default async function PaginaImovel({ params }: PaginaImovelProps) {
                     <tbody>
                       {imovel.tipologias.map((tipologia) => (
                         <tr key={tipologia.id}>
-                          <td data-label="Tipologia">{tipologia.nome}</td>
+                          <td data-label="Tipologia">
+                            {tipologia.nome}
+                            {maquetePorTipologia.has(tipologia.id) ? (
+                              <BotaoMaquete
+                                maqueteId={maquetePorTipologia.get(tipologia.id)!}
+                                imovelSlug={imovel.slug}
+                                rotulo="Ver em 3D"
+                                className="mq-botao mq-botao-linha"
+                              />
+                            ) : null}
+                          </td>
                           <td data-label="Área">
                             <span className="mono-num">
                               {tipologia.area !== null ? `${tipologia.area} m²` : "—"}

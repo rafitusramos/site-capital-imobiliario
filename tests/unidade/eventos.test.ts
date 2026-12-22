@@ -83,3 +83,23 @@ describe("rastrear — nunca lança exceção", () => {
     expect(fbq).toHaveBeenCalledWith("trackCustom", "SimuladorUsado", { pagina: "home-equity" });
   });
 });
+
+describe("rastrear — eventos da maquete 3D", () => {
+  test("maquete_aberta, maquete_comodo e maquete_cta viram gtag('event', ...)", () => {
+    const { gtag } = stubWindow({ comGtag: true });
+
+    rastrear({ nome: "maquete_aberta", imovel: "gran-vic" });
+    rastrear({ nome: "maquete_comodo", imovel: "gran-vic", comodo: "Sala" });
+    rastrear({ nome: "maquete_cta", imovel: "gran-vic" });
+
+    expect(gtag).toHaveBeenNthCalledWith(1, "event", "maquete_aberta", { imovel: "gran-vic" });
+    expect(gtag).toHaveBeenNthCalledWith(2, "event", "maquete_comodo", { imovel: "gran-vic", comodo: "Sala" });
+    expect(gtag).toHaveBeenNthCalledWith(3, "event", "maquete_cta", { imovel: "gran-vic" });
+  });
+
+  test("com recusa de consentimento não dispara nada", () => {
+    const { gtag } = stubWindow({ consentimento: "recusado", comGtag: true });
+    rastrear({ nome: "maquete_aberta", imovel: "x" });
+    expect(gtag).not.toHaveBeenCalled();
+  });
+});
