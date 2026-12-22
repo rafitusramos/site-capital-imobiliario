@@ -8,6 +8,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { ESPESSURA_BASE } from "@/lib/maquete/acabamentos";
 import { alturaBasePavimento, blocosDeParede } from "@/lib/maquete/geometria";
 import type { EstadoNavegacao } from "@/lib/maquete/navegacao";
+import { muretasDoPavimento } from "@/lib/maquete/mureta";
 import type { DadosMaquete } from "@/lib/maquete/tipos";
 import {
   DURACAO_TRANSICAO_MS,
@@ -24,6 +25,7 @@ import {
 } from "./camera";
 import { Base } from "./Base";
 import { Moveis } from "./Moveis";
+import { Mureta } from "./Mureta";
 import { Paredes } from "./Paredes";
 import { PALETA } from "./paleta";
 import { Pisos } from "./Pisos";
@@ -63,6 +65,7 @@ function Pavimentos({
         pav: p,
         base: alturaBasePavimento(dados, p.id),
         blocos: blocosDeParede(dados, p.id),
+        muretas: muretasDoPavimento(dados, p.id),
         comodos: dados.comodos.filter((c) => c.pavimento_id === p.id),
         moveis: dados.moveis.filter((m) => m.pavimento_id === p.id),
       })),
@@ -81,7 +84,7 @@ function Pavimentos({
 
   return (
     <>
-      {camadas.map(({ pav, base, blocos, comodos, moveis }) => {
+      {camadas.map(({ pav, base, blocos, muretas, comodos, moveis }) => {
         const acima = pav.nivel > nivelSel;
         const opacidade = acima ? OPACIDADE_ACIMA : 1;
         return (
@@ -101,6 +104,7 @@ function Pavimentos({
               alvo={alvoDoCorte}
               peDireito={pav.pe_direito}
             />
+            <Mureta muretas={muretas} opacidade={opacidade} />
             <Moveis moveis={moveis} opacidade={opacidade} />
           </group>
         );

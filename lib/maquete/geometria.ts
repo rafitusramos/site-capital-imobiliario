@@ -1,3 +1,4 @@
+import { ehMureta } from "./mureta";
 import type { Abertura, DadosMaquete, Ponto } from "./tipos";
 
 /** Bloco em metros, em coordenadas locais do pavimento (y = 0 no piso). */
@@ -53,6 +54,7 @@ export function blocosDeParede(dados: DadosMaquete, pavimentoId: string): Bloco[
   const paredes = dados.paredes.filter((w) => w.pavimento_id === pavimentoId);
   const comprimentos = paredes.map((w) => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]));
   const vaos: Vao[][] = paredes.map(() => []);
+  const muretas = paredes.map((w) => ehMureta(w, dados));
 
   for (const ab of dados.aberturas) {
     if (ab.pavimento_id !== pavimentoId) continue;
@@ -62,16 +64,17 @@ export function blocosDeParede(dados: DadosMaquete, pavimentoId: string): Bloco[
       const r = vaoNaParede(ab, w.a, w.b, comprimentos[i]);
       if (r && (!melhor || r.distancia < melhor.distancia)) melhor = { i, ...r };
     });
+    // Abertura cuja parede mais próxima é mureta é descartada (não vai para outra parede).
     if (melhor) {
       const m = melhor as { i: number; vao: Vao };
-      vaos[m.i].push(m.vao);
+      if (!muretas[m.i]) vaos[m.i].push(m.vao);
     }
   }
 
   const blocos: Bloco[] = [];
   paredes.forEach((w, i) => {
     const L = comprimentos[i];
-    if (L < MIN_TRECHO) return;
+    if (L < MIN_TRECHO || muretas[i]) return;
     const ux = (w.b[0] - w.a[0]) / L;
     const uz = (w.b[1] - w.a[1]) / L;
     const rotacaoY = Math.atan2(-uz, ux);

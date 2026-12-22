@@ -56,6 +56,22 @@ export function moverParede(d: DadosMaquete, paredeId: string, a: Ponto, b: Pont
   };
 }
 
+/** `undefined` volta para o automático: a chave `mureta` sai da parede (nunca fica `undefined` literal). */
+export function definirMureta(d: DadosMaquete, paredeId: string, valor: boolean | undefined): DadosMaquete {
+  if (!d.paredes.some((w) => w.id === paredeId)) return d;
+  return {
+    ...d,
+    paredes: d.paredes.map((w) => {
+      if (w.id !== paredeId) return w;
+      if (valor === undefined) {
+        const { mureta, ...resto } = w;
+        return resto;
+      }
+      return { ...w, mureta: valor };
+    }),
+  };
+}
+
 export function moverAbertura(d: DadosMaquete, aberturaId: string, a: Ponto, b: Ponto): DadosMaquete {
   if (!d.aberturas.some((x) => x.id === aberturaId)) return d;
   return {

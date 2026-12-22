@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   adicionarItem,
   centroDaPlanta,
+  definirMureta,
   fotosSemComodo,
   inserirVertice,
   moverAbertura,
@@ -154,5 +155,27 @@ describe("itens novos e movimento de abertura/móvel", () => {
     expect(removerItem(d, "paredes", "w1").dados.paredes).toEqual([]);
     expect(removerItem(d, "aberturas", "a1").dados.aberturas).toEqual([]);
     expect(removerItem(d, "moveis", idM).dados.moveis).toEqual([]);
+  });
+});
+describe("definirMureta", () => {
+  test("grava true e false sem mutar a entrada", () => {
+    const d = base();
+    const sim = definirMureta(d, "w1", true);
+    expect(sim.paredes[0].mureta).toBe(true);
+    expect(definirMureta(d, "w1", false).paredes[0].mureta).toBe(false);
+    expect("mureta" in d.paredes[0]).toBe(false);
+    valida(sim);
+  });
+
+  test("undefined remove a chave (volta para automático)", () => {
+    const d = definirMureta(base(), "w1", true);
+    const r = definirMureta(d, "w1", undefined);
+    expect("mureta" in r.paredes[0]).toBe(false);
+    valida(r);
+  });
+
+  test("id inexistente devolve os dados iguais", () => {
+    const d = base();
+    expect(definirMureta(d, "nao-existe", true)).toBe(d);
   });
 });

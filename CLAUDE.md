@@ -37,7 +37,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 `content/blog/` são referência histórica do texto migrado, não fonte de
 renderização.
 
-Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2406 passando + 1 *expected fail*, que é intencional
+Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2428 passando + 1 *expected fail*, que é intencional
 e deve continuar existindo. Cobertura: `npm run test:cobertura` (v8, só `lib/` e
 `app/actions/`); o CI roda este comando e **falha abaixo do piso** de `vitest.config.ts`
 (linha de base de 2026-12-21: 78,60% instruções, 75,95% ramos, 81,80% funções, 80,97% linhas;
@@ -465,6 +465,12 @@ Visualizador 3D de planta por tipologia na página do lançamento, com editor 2D
   com histerese de 0,15 m para não piscar); pisos por acabamento gerados em canvas em tempo de execução
   (sem arquivo em `public/`); móveis montados em peças (`lib/maquete/pecas-moveis.ts`, puro). Trocar por
   modelos GLB depois mexe só no renderizador (`components/maquete/Moveis.tsx`).
+- **Mureta de varanda**: `Parede.mureta?: boolean` (opcional; ausente = automático). Regra em
+  `lib/maquete/mureta.ts` (`ehMureta`, `muretasDoPavimento`): parede com cômodo `varanda` de um lado e nenhum
+  cômodo do outro vira mureta (sala+varanda continua parede). Alvenaria 0,90 m (`ALTURA_MURETA`) + vidro até
+  1,10 m (`ALTURA_GUARDA_CORPO`) com corrimão, em `components/maquete/Mureta.tsx`; fora do corte de parede,
+  sem vão de porta/janela. No editor, o select "Mureta de varanda" (Automático/Sim/Não, `definirMureta`) vale
+  para a parede selecionada; "Automático" remove a chave. Sem migration.
 - **Editor**: além de cômodos, cria, move e apaga parede, abertura e móvel (botões "+ Parede", "+ Porta",
   "+ Janela", "+ Móvel", "Excluir item"; setas e Delete no teclado).
 

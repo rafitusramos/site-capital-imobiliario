@@ -37,7 +37,17 @@ export const dadosMaqueteSchema = z
       )
       .max(200),
     paredes: z
-      .array(z.object({ id, pavimento_id: id, a: ponto, b: ponto, espessura: num.positive(), externa: z.boolean() }))
+      .array(
+        z.object({
+          id,
+          pavimento_id: id,
+          a: ponto,
+          b: ponto,
+          espessura: num.positive(),
+          externa: z.boolean(),
+          mureta: z.boolean().optional(),
+        }),
+      )
       .max(1000),
     aberturas: z
       .array(z.object({ id, pavimento_id: id, tipo: z.enum(TIPOS_ABERTURA), a: ponto, b: ponto }))
