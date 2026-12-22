@@ -45,15 +45,46 @@ function mimeDaImagem(contentType: string | null, url: string): string {
   return MIME_POR_EXTENSAO[ext] ?? "image/jpeg";
 }
 
+/** Lê o corpo em fluxo e aborta ao passar do teto (não confia só no content-length). */
+async function lerCorpoLimitado(r: Response, max: number): Promise<Uint8Array> {
+  const declarado = Number(r.headers.get("content-length"));
+  if (Number.isFinite(declarado) && declarado > max) {
+    await r.body?.cancel().catch(() => {});
+    throw new Error("tamanho fora do limite");
+  }
+  if (!r.body) throw new Error("sem corpo");
+  const leitor = r.body.getReader();
+  const pedacos: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await leitor.cancel().catch(() => {});
+      throw new Error("tamanho fora do limite");
+    }
+    pedacos.push(value);
+  }
+  const dados = new Uint8Array(total);
+  let pos = 0;
+  for (const p of pedacos) {
+    dados.set(p, pos);
+    pos += p.byteLength;
+  }
+  return dados;
+}
+
 async function baixarReferencia(url: string): Promise<{ mime: string; dados: Uint8Array } | null> {
   try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(REFERENCIA_TEMPO_MS) });
+    // `redirect: "error"`: o predicado de URL só vale para a URL inicial; redirect poderia levar a outro host.
+    const r = await fetch(url, { signal: AbortSignal.timeout(REFERENCIA_TEMPO_MS), redirect: "error" });
     if (!r.ok) throw new Error(`status ${r.status}`);
-    const dados = new Uint8Array(await r.arrayBuffer());
-    if (dados.byteLength === 0 || dados.byteLength > REFERENCIA_MAX_BYTES) throw new Error("tamanho fora do limite");
+    const dados = await lerCorpoLimitado(r, REFERENCIA_MAX_BYTES);
+    if (dados.byteLength === 0) throw new Error("corpo vazio");
     return { mime: mimeDaImagem(r.headers.get("content-type"), url), dados };
   } catch (e) {
-    console.error("[maquete] referência de foto IA ignorada:", e instanceof Error ? e.name : "erro");
+    console.error("[maquete] referência de foto IA ignorada:", e instanceof Error ? e.message || e.name : "erro");
     return null;
   }
 }

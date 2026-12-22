@@ -12,9 +12,11 @@ export function configGemini(): { chave: string; modelo: string } | null {
 }
 
 /**
- * Modelo de imagem (foto do cômodo por IA). Aceita imagens de entrada e devolve imagem pelo
- * `generateContent`. Nomes e lista atual: https://ai.google.dev/gemini-api/docs/image-generation
- * Troque sem deploy por `GEMINI_MODELO_IMAGEM` se o Google renomear ou aposentar o modelo.
+ * Modelo de imagem (foto do cômodo por IA).
+ * Verificado em https://ai.google.dev/gemini-api/docs/image-generation: a página oficial hoje recomenda
+ * `gemini-nano-banana-3` (pela API interactions) e chama `gemini-2.5-flash-image` de legado. O padrão foi
+ * mantido porque usa o formato `generateContent` com `inlineData`, que é o que `gerarFotoComodo` fala.
+ * A validação real é no deploy, com a chave. `GEMINI_MODELO_IMAGEM` troca o modelo sem mexer em código.
  */
 export const MODELO_IMAGEM_PADRAO = "gemini-2.5-flash-image";
 

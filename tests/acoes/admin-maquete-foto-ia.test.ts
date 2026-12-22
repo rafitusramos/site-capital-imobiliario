@@ -129,6 +129,80 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
     expect(prompt).toContain("sofa");
   });
 
+  describe("download das referências", () => {
+    const cfgRef = () => {
+      const falso = preparar();
+      programarLeituras(falso, {
+        fotos: [
+          { comodo_id: "c1", url: `${BUCKET}/ruim.webp`, origem: "construtora" },
+          { comodo_id: "c2", url: `${BUCKET}/ok.webp`, origem: "construtora" },
+        ],
+      });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(gerarFotoComodo).mockResolvedValue({ imagem: { mime: "image/png", base64: "QUJD" } });
+    };
+    const fluxo = (tamanhos: number[], onPull?: () => void, onCancel?: () => void) => {
+      let i = 0;
+      return new ReadableStream<Uint8Array>({
+        pull(c) {
+          onPull?.();
+          if (i >= tamanhos.length) return c.close();
+          c.enqueue(new Uint8Array(tamanhos[i++]));
+        },
+        cancel() {
+          onCancel?.();
+        },
+      }, { highWaterMark: 0 });
+    };
+
+    test("redirect da referência não é seguido; a geração continua com as outras", async () => {
+      cfgRef();
+      const f = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("ruim.webp")) {
+          if (init?.redirect === "error") throw new TypeError("redirect");
+          return png(); // seguiria o redirect para outro host
+        }
+        return png();
+      });
+      vi.stubGlobal("fetch", f);
+      expect((await POST(pedido(corpoOk))).status).toBe(200);
+      expect(f.mock.calls.every((c) => (c[1] as RequestInit).redirect === "error")).toBe(true);
+      expect(vi.mocked(gerarFotoComodo).mock.calls[0][0]).toHaveLength(2); // vista + ok
+    });
+
+    test("content-length acima do teto: ignorada sem ler o corpo", async () => {
+      cfgRef();
+      const pull = vi.fn();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) =>
+          url.endsWith("ruim.webp")
+            ? new Response(fluxo([1], pull), { headers: { "content-type": "image/webp", "content-length": String(11 * 1024 * 1024) } })
+            : png(),
+        ),
+      );
+      expect((await POST(pedido(corpoOk))).status).toBe(200);
+      expect(pull).not.toHaveBeenCalled();
+      expect(vi.mocked(gerarFotoComodo).mock.calls[0][0]).toHaveLength(2);
+    });
+
+    test("sem content-length, corpo maior que o teto: ignorada e leitura abortada", async () => {
+      cfgRef();
+      const cancel = vi.fn();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) =>
+          url.endsWith("ruim.webp")
+            ? new Response(fluxo(Array(12).fill(1024 * 1024), undefined, cancel), { headers: { "content-type": "image/webp" } })
+            : png(),
+        ),
+      );
+      expect((await POST(pedido(corpoOk))).status).toBe(200);
+      expect(cancel).toHaveBeenCalled();
+      expect(vi.mocked(gerarFotoComodo).mock.calls[0][0]).toHaveLength(2);
+    });
+  });
+
   test("Gemini SEM_IMAGEM → 422 com a mensagem", async () => {
     const falso = preparar();
     programarLeituras(falso);
