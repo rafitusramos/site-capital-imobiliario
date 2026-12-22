@@ -9,4 +9,6 @@ export const PALETA = {
   marfim: "#f2efe7",
   abissal: "#0a241c",
   branco: "#fcfaf4",
+  /** Tampa da parede (face de cima): areia mais escura, para o corte ler como seção. */
+  tampa: "#a89d88",
 } as const;

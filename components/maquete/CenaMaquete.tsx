@@ -50,6 +50,10 @@ function Pavimentos({
   const selecionado = pavimentoSelecionado(dados, estado);
   const nivelSel = dados.pavimentos.find((p) => p.id === selecionado)?.nivel ?? Infinity;
   const emVisaoGeral = estado.modo === "visao_geral";
+  const alvoDoCorte = useMemo<[number, number]>(() => {
+    const a = enquadrar(estado, dados).alvo;
+    return [a[0], a[2]];
+  }, [dados, estado]);
 
   const camadas = useMemo(
     () =>
@@ -78,7 +82,7 @@ function Pavimentos({
               rotulos={emVisaoGeral && pav.id === selecionado}
               onSelecionar={onSelecionar}
             />
-            <Paredes blocos={blocos} opacidade={opacidade} />
+            <Paredes blocos={blocos} opacidade={opacidade} alvo={alvoDoCorte} peDireito={pav.pe_direito} />
             <Moveis moveis={moveis} opacidade={opacidade} />
           </group>
         );
