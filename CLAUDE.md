@@ -37,7 +37,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 `content/blog/` são referência histórica do texto migrado, não fonte de
 renderização.
 
-Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2501 passando + 1 *expected fail*, que é intencional
+Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2503 passando + 1 *expected fail*, que é intencional
 e deve continuar existindo. Cobertura: `npm run test:cobertura` (v8, só `lib/` e
 `app/actions/`); o CI roda este comando e **falha abaixo do piso** de `vitest.config.ts`
 (linha de base de 2026-12-21: 78,60% instruções, 75,95% ramos, 81,80% funções, 80,97% linhas;
