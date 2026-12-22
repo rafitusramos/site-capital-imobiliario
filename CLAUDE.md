@@ -37,7 +37,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 `content/blog/` são referência histórica do texto migrado, não fonte de
 renderização.
 
-Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2236 passando + 1 *expected fail*, que é intencional
+Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2406 passando + 1 *expected fail*, que é intencional
 e deve continuar existindo. Cobertura: `npm run test:cobertura` (v8, só `lib/` e
 `app/actions/`); o CI roda este comando e **falha abaixo do piso** de `vitest.config.ts`
 (linha de base de 2026-12-21: 78,60% instruções, 75,95% ramos, 81,80% funções, 80,97% linhas;
@@ -461,6 +461,10 @@ Visualizador 3D de planta por tipologia na página do lançamento, com editor 2D
   sobreposição); o que não casar vai para a bandeja "fotos sem cômodo" do editor.
 - **Fase 2 pendente**: fotos geradas por IA (render do cômodo). A coluna `imovel_maquete_fotos.origem` já
   aceita `ia` (a página mostra o selo "Imagem ilustrativa" e o `alt` ganha o mesmo aviso); falta a geração.
+- **Visual do visualizador**: parede em corte conforme o ângulo da câmera (`lib/maquete/corte.ts`, 1,0 m,
+  com histerese de 0,15 m para não piscar); pisos por acabamento gerados em canvas em tempo de execução
+  (sem arquivo em `public/`); móveis montados em peças (`lib/maquete/pecas-moveis.ts`, puro). Trocar por
+  modelos GLB depois mexe só no renderizador (`components/maquete/Moveis.tsx`).
 - **Editor**: além de cômodos, cria, move e apaga parede, abertura e móvel (botões "+ Parede", "+ Porta",
   "+ Janela", "+ Móvel", "Excluir item"; setas e Delete no teclado).
 

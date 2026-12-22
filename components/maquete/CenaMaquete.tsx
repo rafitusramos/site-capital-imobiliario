@@ -2,9 +2,10 @@
 
 import { Component, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { ContactShadows, OrbitControls } from "@react-three/drei";
 import { Object3D } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { ESPESSURA_BASE } from "@/lib/maquete/acabamentos";
 import { alturaBasePavimento, blocosDeParede } from "@/lib/maquete/geometria";
 import type { EstadoNavegacao } from "@/lib/maquete/navegacao";
 import type { DadosMaquete } from "@/lib/maquete/tipos";
@@ -21,6 +22,7 @@ import {
   type Enquadramento,
   type Vetor3,
 } from "./camera";
+import { Base } from "./Base";
 import { Moveis } from "./Moveis";
 import { Paredes } from "./Paredes";
 import { PALETA } from "./paleta";
@@ -50,6 +52,10 @@ function Pavimentos({
   const selecionado = pavimentoSelecionado(dados, estado);
   const nivelSel = dados.pavimentos.find((p) => p.id === selecionado)?.nivel ?? Infinity;
   const emVisaoGeral = estado.modo === "visao_geral";
+  const alvoDoCorte = useMemo<[number, number]>(() => {
+    const a = enquadrar(estado, dados).alvo;
+    return [a[0], a[2]];
+  }, [dados, estado]);
 
   const camadas = useMemo(
     () =>
@@ -63,6 +69,16 @@ function Pavimentos({
     [dados],
   );
 
+  const limites = useMemo(() => limitesDaPlanta(dados), [dados]);
+  const pavimentoMaisBaixo = useMemo(
+    () =>
+      dados.pavimentos.reduce<(typeof dados.pavimentos)[number] | undefined>(
+        (menor, p) => (!menor || p.nivel < menor.nivel ? p : menor),
+        undefined,
+      )?.id,
+    [dados],
+  );
+
   return (
     <>
       {camadas.map(({ pav, base, blocos, comodos, moveis }) => {
@@ -70,6 +86,7 @@ function Pavimentos({
         const opacidade = acima ? OPACIDADE_ACIMA : 1;
         return (
           <group key={pav.id} position={[0, base, 0]}>
+            {pav.id === pavimentoMaisBaixo && <Base dados={dados} />}
             <Pisos
               comodos={comodos}
               destacadoId={destacadoId}
@@ -78,11 +95,33 @@ function Pavimentos({
               rotulos={emVisaoGeral && pav.id === selecionado}
               onSelecionar={onSelecionar}
             />
-            <Paredes blocos={blocos} opacidade={opacidade} />
+            <Paredes
+              blocos={blocos}
+              opacidade={opacidade}
+              alvo={alvoDoCorte}
+              peDireito={pav.pe_direito}
+            />
             <Moveis moveis={moveis} opacidade={opacidade} />
           </group>
         );
       })}
+      {/* frames={1}: o drei zera o contador no corpo do componente, então cada re-render (nova
+          `dados`, troca de pavimento) recozinha um quadro. Sem `key`: remontar vazaria o alvo de
+          render da sombra na GPU. */}
+      <ContactShadows
+        frames={1}
+        position={[
+          (limites.minX + limites.maxX) / 2,
+          (camadas.find((c) => c.pav.id === pavimentoMaisBaixo)?.base ?? 0) - ESPESSURA_BASE - 0.01,
+          (limites.minZ + limites.maxZ) / 2,
+        ]}
+        // Arredondado a 0,5 m: arrastar parede por pouco não realoca o alvo de render.
+        scale={Math.ceil((tamanhoDaPlanta(limites) * 1.6) / 0.5) * 0.5}
+        opacity={0.35}
+        blur={2.4}
+        far={1.5}
+        resolution={512}
+      />
     </>
   );
 }
@@ -163,13 +202,14 @@ function Luzes({ dados }: { dados: DadosMaquete }) {
   const alvo = useMemo(() => new Object3D(), []);
   return (
     <>
-      <ambientLight intensity={0.7} color={PALETA.branco} />
+      <ambientLight intensity={0.5} color={PALETA.branco} />
+      <hemisphereLight args={[PALETA.ceuQuente, PALETA.areia, 0.85]} />
       <primitive object={alvo} position={[cx, 0, cz]} />
       <directionalLight
         target={alvo}
         castShadow
-        intensity={1.4}
-        color="#fff4e2"
+        intensity={1.2}
+        color={PALETA.solQuente}
         position={[cx + t, t * 1.6, cz + t * 0.6]}
         shadow-mapSize={[2048, 2048]}
         shadow-radius={4}
@@ -210,7 +250,13 @@ function temWebGL(): boolean {
   }
 }
 
-export function CenaMaquete({ dados, estado, destacadoId, onSelecionar, onSemWebGL }: CenaMaqueteProps) {
+export function CenaMaquete({
+  dados,
+  estado,
+  destacadoId,
+  onSelecionar,
+  onSemWebGL,
+}: CenaMaqueteProps) {
   const semWebGL = useRef(onSemWebGL);
   useEffect(() => {
     semWebGL.current = onSemWebGL;
@@ -243,7 +289,12 @@ export function CenaMaquete({ dados, estado, destacadoId, onSelecionar, onSemWeb
       >
         <color attach="background" args={[PALETA.marfim]} />
         <Luzes dados={dados} />
-        <Pavimentos dados={dados} estado={estado} destacadoId={destacadoId} onSelecionar={onSelecionar} />
+        <Pavimentos
+          dados={dados}
+          estado={estado}
+          destacadoId={destacadoId}
+          onSelecionar={onSelecionar}
+        />
         <ControleCamera dados={dados} estado={estado} />
       </Canvas>
     </Limite>
