@@ -37,7 +37,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 `content/blog/` são referência histórica do texto migrado, não fonte de
 renderização.
 
-Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2436 passando + 1 *expected fail*, que é intencional
+Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2501 passando + 1 *expected fail*, que é intencional
 e deve continuar existindo. Cobertura: `npm run test:cobertura` (v8, só `lib/` e
 `app/actions/`); o CI roda este comando e **falha abaixo do piso** de `vitest.config.ts`
 (linha de base de 2026-12-21: 78,60% instruções, 75,95% ramos, 81,80% funções, 80,97% linhas;
@@ -437,8 +437,8 @@ Visualizador 3D de planta por tipologia na página do lançamento, com editor 2D
   `FATOR_PAREDES = 0.90` (área útil ≈ 90% da bruta); cômodos `externo` e `garagem` ficam
   **fora** da soma (`TIPOS_FORA_DA_CALIBRACAO`).
 - **Gemini só no servidor** (`lib/maquete/gemini.ts`): `GEMINI_API_KEY` e `GEMINI_MODELO` (opcional),
-  chave no header `x-goog-api-key`, nunca na URL, nunca `NEXT_PUBLIC_`, nunca em log. A chave existe só
-  no ambiente Production da Vercel (preview e produção usam o mesmo banco).
+  chave no header `x-goog-api-key`, nunca na URL, nunca `NEXT_PUBLIC_`, nunca em log. A chave existe nos
+  ambientes Production e Preview da Vercel (preview e produção usam o mesmo banco).
 - **Rota `POST /api/admin/maquete/gerar/`** é síncrona, com `maxDuration = 120` (confirmar fluid compute
   na Vercel; senão a geração precisa virar assíncrona). Rotas POST do admin conferem a origem com
   `origemDeOutroSite` (`lib/admin/origem.ts`, helper compartilhado). Todo erro faz `console.error` antes
@@ -459,8 +459,12 @@ Visualizador 3D de planta por tipologia na página do lançamento, com editor 2D
   prefixo da geração (`c<base36>-N`) para nunca reaproveitar id antigo. **As fotos não se perdem**:
   `lib/maquete/religar.ts` religa cada foto ao cômodo novo de mesmo tipo e nome (ou de maior
   sobreposição); o que não casar vai para a bandeja "fotos sem cômodo" do editor.
-- **Fase 2 pendente**: fotos geradas por IA (render do cômodo). A coluna `imovel_maquete_fotos.origem` já
-  aceita `ia` (a página mostra o selo "Imagem ilustrativa" e o `alt` ganha o mesmo aviso); falta a geração.
+- **Fase 2: foto do cômodo por IA.** "Gerar imagem por IA" no painel do cômodo captura a vista 3D
+  (`lib/maquete/vista.ts` + `components/maquete/CapturaDaVista.tsx`, montada só com a prop `capturaRef`, que o
+  visualizador público não passa) e chama `POST /api/admin/maquete/foto-ia/` (modelo em `GEMINI_MODELO_IMAGEM`,
+  opcional; a rota **não grava nada**). Só **Aceitar** no diálogo grava: upload com `ilustrativa=1`, que queima o
+  aviso "Imagem ilustrativa" e nomeia o arquivo `ia-<uuid>` (`ehArquivoIlustrativo`); a foto entra com
+  `origem: 'ia'` e o select de origem fica travado. Geometria não salva bloqueia a geração; fotos pendentes, não.
 - **Visual do visualizador**: parede em corte conforme o ângulo da câmera (`lib/maquete/corte.ts`, 1,0 m,
   com histerese de 0,15 m para não piscar); pisos por acabamento gerados em canvas em tempo de execução
   (sem arquivo em `public/`); móveis montados em peças (`lib/maquete/pecas-moveis.ts`, puro). Trocar por

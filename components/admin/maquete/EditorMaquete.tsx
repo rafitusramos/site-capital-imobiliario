@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,6 +11,10 @@ import {
   salvarFotosMaquete,
   salvarMaquete,
 } from "@/app/actions/admin-maquetes";
+import { uploadImagemImovel } from "@/app/actions/admin-imoveis";
+import type { FuncaoCaptura } from "@/components/maquete/CapturaDaVista";
+import { prepararImagem } from "@/lib/imoveis/redimensionar";
+import { arquivoDaDataUrl, motivoSemIa as calcularMotivoSemIa } from "@/lib/maquete/vista";
 import { ConfirmarAcao } from "@/components/admin/ConfirmarAcao";
 import { useGuardaAlteracoes } from "@/components/admin/useGuardaAlteracoes";
 import { useToast } from "@/lib/admin/toast";
@@ -21,6 +25,7 @@ import { TIPOS_MOVEL } from "@/lib/maquete/catalogo-moveis";
 import type { DadosMaquete, TipoAbertura, TipoMovel } from "@/lib/maquete/tipos";
 import type { MaqueteAdminCompleta } from "@/lib/queries/maquetes";
 import { BandejaFotos } from "./BandejaFotos";
+import { DialogoFotoIa } from "./DialogoFotoIa";
 import {
   adicionarItem,
   assinaturaFotos,
@@ -198,12 +203,20 @@ function EditorComMaquete({
   const [ocupado, setOcupado] = useState<"salvar" | "publicar" | "excluir" | null>(null);
   const [confirmando, setConfirmando] = useState<"gerar" | "excluir" | null>(null);
   const [semWebGL, setSemWebGL] = useState(false);
+  const capturaRef = useRef<FuncaoCaptura | null>(null);
+  const botaoIaRef = useRef<HTMLButtonElement>(null);
+  const pedidoIa = useRef<AbortController | null>(null);
+  const [fotoIa, setFotoIa] = useState<{ comodoId: string; imagem: string } | null>(null);
+  const [gerandoIa, setGerandoIa] = useState(false);
+  const [aceitandoIa, setAceitandoIa] = useState(false);
 
   const fotosGravar = useMemo(() => fotosParaGravar(fotos, dados), [fotos, dados]);
   const chaveFotos = assinaturaFotos(fotos, dados);
   const dadosMudaram = JSON.stringify(dados) !== baseDados;
   const fotosMudaram = chaveFotos !== baseFotos;
   const sujo = dadosMudaram || fotosMudaram;
+  // Só a geometria bloqueia a IA: o servidor monta o pedido a partir de `dados` do banco.
+  const motivoSemIa = calcularMotivoSemIa({ dadosMudaram, semWebGL });
   const { saidaPendente, confirmarSaida, cancelarSaida } = useGuardaAlteracoes(sujo);
 
   const selecionado = dados.comodos.find((c) => c.id === selecionadoId) ?? null;
@@ -269,6 +282,85 @@ function EditorComMaquete({
       mostrarToast("erro", "Não foi possível concluir. Tente de novo.");
     } finally {
       setOcupado(null);
+    }
+  }
+
+  /** Captura a vista 3D do cômodo, pede a imagem à rota e abre (ou atualiza) a prévia. */
+  async function gerarFotoIa(comodoId: string) {
+    const capturar = capturaRef.current;
+    if (!capturar) {
+      mostrarToast("erro", "A pré-visualização 3D ainda está carregando. Tente de novo em instantes.");
+      return;
+    }
+    pedidoIa.current?.abort();
+    const controle = new AbortController();
+    pedidoIa.current = controle;
+    setGerandoIa(true);
+    try {
+      const vista = await capturar(comodoId);
+      if (!vista) {
+        mostrarToast("erro", "Não foi possível capturar a vista 3D do cômodo.");
+        return;
+      }
+      const resposta = await fetch("/api/admin/maquete/foto-ia/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ maqueteId: maquete.id, comodoId, vista }),
+        signal: controle.signal,
+      });
+      const corpo = (await resposta.json().catch(() => ({}))) as { imagem?: string; erro?: string };
+      if (controle.signal.aborted) return;
+      if (!resposta.ok || !corpo.imagem) {
+        mostrarToast("erro", corpo.erro ?? "Não foi possível gerar a imagem.");
+        return;
+      }
+      setFotoIa({ comodoId, imagem: corpo.imagem });
+    } catch (e) {
+      if (controle.signal.aborted) return;
+      console.error("[EditorMaquete] foto por IA", e);
+      mostrarToast("erro", "Não foi possível gerar a imagem. Verifique a conexão e tente de novo.");
+    } finally {
+      if (pedidoIa.current === controle) {
+        pedidoIa.current = null;
+        setGerandoIa(false);
+      }
+    }
+  }
+
+  function descartarFotoIa() {
+    pedidoIa.current?.abort();
+    pedidoIa.current = null;
+    setGerandoIa(false);
+    setFotoIa(null);
+  }
+
+  /** Aceitar = mesmo upload das fotos do admin, com o aviso "Imagem ilustrativa" queimado. */
+  async function aceitarFotoIa() {
+    if (!fotoIa) return;
+    setAceitandoIa(true);
+    try {
+      const arquivo = arquivoDaDataUrl(fotoIa.imagem, "foto-ia");
+      if (!arquivo) {
+        mostrarToast("erro", "A imagem gerada veio num formato inválido. Gere outra.");
+        return;
+      }
+      const formData = new FormData();
+      formData.append("arquivo", await prepararImagem(arquivo));
+      formData.append("ilustrativa", "1");
+      const r = await uploadImagemImovel(formData);
+      if (!r.sucesso || !r.url) {
+        mostrarToast("erro", r.erro ?? "Não foi possível enviar a imagem.");
+        return;
+      }
+      const url = r.url;
+      setFotos((atual) => [...atual, { chave: chaveNova(), comodo_id: fotoIa.comodoId, url, origem: "ia" }]);
+      setFotoIa(null);
+      mostrarToast("sucesso", "Imagem aceita. Salve o rascunho para gravá-la na maquete.");
+    } catch (e) {
+      console.error("[EditorMaquete] aceitar foto por IA", e);
+      mostrarToast("erro", "Não foi possível enviar a imagem.");
+    } finally {
+      setAceitandoIa(false);
     }
   }
 
@@ -541,6 +633,7 @@ function EditorComMaquete({
               destacadoId={selecionadoId}
               onSelecionar={setSelecionadoId}
               onSemWebGL={() => setSemWebGL(true)}
+              capturaRef={capturaRef}
             />
           )}
         </div>
@@ -606,6 +699,10 @@ function EditorComMaquete({
             onMoverFoto={moverFoto}
             onRemoverFoto={(chave) => setFotos((atual) => atual.filter((f) => f.chave !== chave))}
             onOrigem={(chave, origem) => setFotos((atual) => atual.map((f) => (f.chave === chave ? { ...f, origem } : f)))}
+            onGerarIa={() => void gerarFotoIa(selecionado.id)}
+            gerandoIa={gerandoIa}
+            motivoSemIa={motivoSemIa}
+            botaoIaRef={botaoIaRef}
           />
         ) : (
           <p className="rounded-md border border-dashed border-neutral-300 p-4 text-sm text-neutral-600">
@@ -626,6 +723,16 @@ function EditorComMaquete({
         onRemover={(chave) => setFotos((atual) => atual.filter((f) => f.chave !== chave))}
       />
 
+      <DialogoFotoIa
+        imagem={fotoIa?.imagem ?? null}
+        nomeComodo={dados.comodos.find((c) => c.id === fotoIa?.comodoId)?.nome ?? ""}
+        gerando={gerandoIa}
+        aceitando={aceitandoIa}
+        devolverFocoA={botaoIaRef}
+        onAceitar={() => void aceitarFotoIa()}
+        onGerarOutra={() => fotoIa && void gerarFotoIa(fotoIa.comodoId)}
+        onDescartar={descartarFotoIa}
+      />
       <ConfirmarAcao
         aberto={confirmando === "gerar"}
         titulo="Gerar de novo?"

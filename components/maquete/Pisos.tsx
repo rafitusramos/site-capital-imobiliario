@@ -53,6 +53,8 @@ function Piso({
       rotation={[Math.PI / 2, 0, 0]}
       position={[0, 0.005, 0]}
       receiveShadow
+      // Marca inerte: a captura do editor tira o destaque bronze do piso por ela.
+      userData={{ pisoComodo: comodo.id }}
       raycast={interativo ? undefined : () => null}
       onClick={
         interativo

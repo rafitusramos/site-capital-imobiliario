@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, OrbitControls } from "@react-three/drei";
 import { Object3D } from "three";
@@ -24,6 +24,7 @@ import {
   type Vetor3,
 } from "./camera";
 import { Base } from "./Base";
+import { CapturaDaVista, type FuncaoCaptura } from "./CapturaDaVista";
 import { Moveis } from "./Moveis";
 import { Mureta } from "./Mureta";
 import { Paredes } from "./Paredes";
@@ -36,6 +37,11 @@ export interface CenaMaqueteProps {
   destacadoId: string | null;
   onSelecionar: (comodoId: string) => void;
   onSemWebGL: () => void;
+  /**
+   * Só o editor passa: recebe a função que captura a vista do cômodo (foto por IA). Sem ela,
+   * a cena é a mesma do visualizador público, sem nenhum custo extra.
+   */
+  capturaRef?: MutableRefObject<FuncaoCaptura | null>;
 }
 
 const OPACIDADE_ACIMA = 0.15;
@@ -88,7 +94,7 @@ function Pavimentos({
         const acima = pav.nivel > nivelSel;
         const opacidade = acima ? OPACIDADE_ACIMA : 1;
         return (
-          <group key={pav.id} position={[0, base, 0]}>
+          <group key={pav.id} position={[0, base, 0]} userData={{ nivelPavimento: pav.nivel }}>
             {pav.id === pavimentoMaisBaixo && <Base dados={dados} />}
             <Pisos
               comodos={comodos}
@@ -260,6 +266,7 @@ export function CenaMaquete({
   destacadoId,
   onSelecionar,
   onSemWebGL,
+  capturaRef,
 }: CenaMaqueteProps) {
   const semWebGL = useRef(onSemWebGL);
   useEffect(() => {
@@ -300,6 +307,7 @@ export function CenaMaquete({
           onSelecionar={onSelecionar}
         />
         <ControleCamera dados={dados} estado={estado} />
+        {capturaRef ? <CapturaDaVista capturaRef={capturaRef} dados={dados} /> : null}
       </Canvas>
     </Limite>
   );
