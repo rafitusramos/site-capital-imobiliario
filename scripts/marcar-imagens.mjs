@@ -50,7 +50,22 @@ function carregarMarca() {
   return marcaPromise;
 }
 
-async function aplicarMarcaDagua(entrada) {
+// Espelha lib/imoveis/ilustrativa.ts e o aviso de lib/imoveis/marca-dagua.ts:
+// arquivo `ia-*` (foto gerada por IA) ganha também "Imagem ilustrativa" no
+// canto inferior esquerdo.
+let avisoPromise = null;
+function carregarAviso() {
+  if (!avisoPromise) {
+    avisoPromise = readFile(path.join(process.cwd(), "public", "aviso-ia.png"));
+  }
+  return avisoPromise;
+}
+
+function ehArquivoIlustrativo(caminho) {
+  return (caminho.split("/").pop() ?? "").startsWith("ia-");
+}
+
+async function aplicarMarcaDagua(entrada, opcoes) {
   const imagem = sharp(entrada, { failOn: "none" }).rotate();
   const metadata = await imagem.metadata();
 
@@ -97,7 +112,28 @@ async function aplicarMarcaDagua(entrada) {
   const top = Math.max(0, altura - seloInfo.height - margem);
   const left = Math.max(0, largura - seloInfo.width - margem);
 
-  return imagem.composite([{ input: seloComOpacidade, top, left }]).webp({ quality: 82 }).toBuffer();
+  const camadas = [{ input: seloComOpacidade, top, left }];
+
+  if (opcoes?.ilustrativa) {
+    const avisoBase = sharp(await carregarAviso());
+    const avisoMeta = await avisoBase.metadata();
+    const avisoLargura = avisoMeta.width ?? larguraSeloAlvo;
+    const avisoAltura = avisoMeta.height ?? larguraSeloAlvo;
+    const alturaAvisoAlvo = larguraSeloAlvo * (avisoAltura / avisoLargura);
+    const fatorAviso = Math.min(1, areaUtilLargura / larguraSeloAlvo, areaUtilAltura / alturaAvisoAlvo);
+    const larguraAviso = Math.max(1, Math.round(larguraSeloAlvo * fatorAviso));
+    const { data: avisoPng, info: avisoInfo } = await avisoBase
+      .resize({ width: larguraAviso })
+      .png()
+      .toBuffer({ resolveWithObject: true });
+    camadas.push({
+      input: avisoPng,
+      top: Math.max(0, altura - avisoInfo.height - margem),
+      left: Math.min(margem, Math.max(0, largura - avisoInfo.width)),
+    });
+  }
+
+  return imagem.composite(camadas).webp({ quality: 82 }).toBuffer();
 }
 
 function nomeBase(caminho) {
@@ -182,7 +218,7 @@ async function main() {
         .upload(caminho, bruto, { contentType, upsert: false });
       if (erroOriginal) throw new Error(`gravar original: ${erroOriginal.message}`);
 
-      const marcado = await aplicarMarcaDagua(bruto);
+      const marcado = await aplicarMarcaDagua(bruto, { ilustrativa: ehArquivoIlustrativo(caminho) });
 
       // Mesmo caminho, upsert: true — a URL pública não muda. A extensão do
       // nome fica divergente do conteúdo real (webp), mas quem serve a

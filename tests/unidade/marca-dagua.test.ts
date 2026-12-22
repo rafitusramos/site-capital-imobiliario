@@ -132,6 +132,62 @@ describe("aplicarMarcaDagua", () => {
     expect(algumMudou).toBe(true);
   });
 
+  describe("opção ilustrativa", () => {
+    async function mediaRegiao(
+      buf: Buffer,
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
+    ): Promise<number> {
+      const { data, info } = await sharp(buf).raw().ensureAlpha().toBuffer({ resolveWithObject: true });
+      let soma = 0;
+      let n = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * info.width + x) * info.channels;
+          soma += data[i] + data[i + 1] + data[i + 2];
+          n += 3;
+        }
+      }
+      return soma / n;
+    }
+
+    test("compõe o aviso no quadrante inferior esquerdo e não mexe no superior direito", async () => {
+      const L = 1200;
+      const A = 800;
+      const entrada = await imagemSolida(L, A, { r: 240, g: 240, b: 240 });
+
+      const sem = await aplicarMarcaDagua(entrada);
+      const com = await aplicarMarcaDagua(entrada, { ilustrativa: true });
+
+      const w = Math.round(L * 0.2);
+      const h = Math.round(A * 0.2);
+      const infEsqSem = await mediaRegiao(sem, 0, A - h, w, A);
+      const infEsqCom = await mediaRegiao(com, 0, A - h, w, A);
+      expect(Math.abs(infEsqSem - infEsqCom)).toBeGreaterThan(2);
+
+      const supDirSem = await mediaRegiao(sem, L - w, 0, L, h);
+      const supDirCom = await mediaRegiao(com, L - w, 0, L, h);
+      expect(Math.abs(supDirSem - supDirCom)).toBeLessThan(0.5);
+    });
+
+    test("sem a opção a saída é idêntica à de ilustrativa: false", async () => {
+      const entrada = await imagemSolida(800, 600, CEU);
+      const a = await aplicarMarcaDagua(entrada);
+      const b = await aplicarMarcaDagua(entrada, { ilustrativa: false });
+      expect(a.equals(b)).toBe(true);
+    });
+
+    test("imagem minúscula não lança com o aviso", async () => {
+      const entrada = await imagemSolida(120, 80, CEU);
+      const saida = await aplicarMarcaDagua(entrada, { ilustrativa: true });
+      const meta = await sharp(saida).metadata();
+      expect(meta.width).toBe(120);
+      expect(meta.height).toBe(80);
+    });
+  });
+
   test("lança quando o buffer não é uma imagem decodificável", async () => {
     const lixo = Buffer.from("isso não é uma imagem");
     await expect(aplicarMarcaDagua(lixo)).rejects.toThrow();
