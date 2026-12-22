@@ -110,7 +110,46 @@ function cimento(ctx: Ctx) {
   }
 }
 
-const DESENHO: Record<Acabamento, (ctx: Ctx) => void> = { madeira, ceramica, deck, cimento };
+function grama(ctx: Ctx) {
+  const rnd = aleatorio(71);
+  ctx.fillStyle = PALETA.pisoGrama;
+  ctx.fillRect(0, 0, LADO, LADO);
+  // manchas largas e translúcidas de tons próximos (sem granulação dura)
+  for (let i = 0; i < 260; i++) {
+    ctx.fillStyle = `hsla(${88 + rnd() * 18} ${30 + rnd() * 12}% ${32 + rnd() * 14}% / 0.16)`;
+    const r = 8 + rnd() * 30;
+    // desenha também deslocado em ±LADO para a textura emendar sem costura
+    const x = rnd() * LADO;
+    const y = rnd() * LADO;
+    for (const dx of [-LADO, 0, LADO]) {
+      for (const dy of [-LADO, 0, LADO]) {
+        ctx.beginPath();
+        ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  // tufos: pequenos traços finos, levemente inclinados
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 1400; i++) {
+    const claro = rnd() > 0.5;
+    ctx.strokeStyle = claro ? "rgba(150,182,96,0.35)" : "rgba(54,84,38,0.30)";
+    const x = rnd() * LADO;
+    const y = rnd() * LADO;
+    const h = 4 + rnd() * 6;
+    const inclina = (rnd() - 0.5) * 4;
+    for (const dx of [-LADO, 0, LADO]) {
+      for (const dy of [-LADO, 0, LADO]) {
+        ctx.beginPath();
+        ctx.moveTo(x + dx, y + dy);
+        ctx.lineTo(x + dx + inclina, y + dy - h);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+const DESENHO: Record<Acabamento, (ctx: Ctx) => void> = { madeira, ceramica, deck, cimento, grama };
 
 /** Textura do acabamento, desenhada em canvas e memoizada (uma por acabamento). */
 export function texturaDoPiso(acabamento: Acabamento): CanvasTexture {

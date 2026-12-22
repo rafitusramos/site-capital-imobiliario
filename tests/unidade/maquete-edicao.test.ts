@@ -3,6 +3,7 @@ import {
   adicionarItem,
   centroDaPlanta,
   definirMureta,
+  definirPiso,
   fotosSemComodo,
   inserirVertice,
   moverAbertura,
@@ -35,6 +36,42 @@ const base = (): DadosMaquete => ({
 });
 
 const valida = (d: DadosMaquete) => expect(dadosMaqueteSchema.safeParse(d).success).toBe(true);
+
+describe("definirPiso e schema do piso", () => {
+  test("grava a escolha, só no cômodo pedido, sem mutar a entrada", () => {
+    const d = base();
+    const r = definirPiso(d, "c1", "grama");
+    expect(r.comodos[0].piso).toBe("grama");
+    expect(r.comodos[1]).toBe(d.comodos[1]);
+    expect("piso" in d.comodos[0]).toBe(false);
+    valida(r);
+  });
+
+  test("undefined volta ao automático: a chave sai (não fica undefined)", () => {
+    const r = definirPiso(definirPiso(base(), "c1", "grama"), "c1", undefined);
+    expect("piso" in r.comodos[0]).toBe(false);
+  });
+
+  test("id desconhecido devolve os mesmos dados", () => {
+    const d = base();
+    expect(definirPiso(d, "nao-existe", "grama")).toBe(d);
+  });
+
+  test("trocar tipo/nome do cômodo mantém o piso escolhido", () => {
+    const r = renomearComodo(definirPiso(base(), "c1", "grama"), "c1", "Quintal", "externo");
+    expect(r.comodos[0].piso).toBe("grama");
+  });
+
+  test("schema preserva piso válido, recusa desconhecido e aceita ausência sem criar a chave", () => {
+    const ok = dadosMaqueteSchema.parse(definirPiso(base(), "c1", "grama"));
+    expect(ok.comodos[0].piso).toBe("grama");
+    const semPiso = dadosMaqueteSchema.parse(base());
+    expect("piso" in semPiso.comodos[0]).toBe(false);
+    const ruim = base();
+    (ruim.comodos[0] as unknown as { piso: string }).piso = "marmore";
+    expect(dadosMaqueteSchema.safeParse(ruim).success).toBe(false);
+  });
+});
 
 describe("edicao da maquete", () => {
   test("moverVertice muda só aquele ponto e não muta a entrada", () => {

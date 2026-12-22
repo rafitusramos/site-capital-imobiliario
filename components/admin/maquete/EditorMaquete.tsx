@@ -25,6 +25,7 @@ import {
   adicionarItem,
   assinaturaFotos,
   definirMureta,
+  definirPiso,
   fotosParaGravar,
   novaAbertura,
   novaParede,
@@ -597,6 +598,7 @@ function EditorComMaquete({
             fotos={fotosDoComodo(selecionado.id)}
             imagens={imagens}
             onRenomear={(nome, tipo) => setDados(renomearComodo(dados, selecionado.id, nome, tipo))}
+            onDefinirPiso={(piso) => setDados(definirPiso(dados, selecionado.id, piso))}
             onRemoverComodo={() => removerComodo(selecionado.id)}
             onAdicionarFoto={(url) =>
               setFotos((atual) => [...atual, { chave: chaveNova(), comodo_id: selecionado.id, url, origem: "construtora" }])

@@ -2,6 +2,7 @@
 
 import { useState, type ChangeEvent } from "react";
 import { uploadImagemImovel } from "@/app/actions/admin-imoveis";
+import { ACABAMENTOS, ROTULOS_ACABAMENTO, acabamentoDoPiso, type Acabamento } from "@/lib/maquete/acabamentos";
 import { areaPoligono } from "@/lib/maquete/calibrar";
 import { prepararImagem } from "@/lib/imoveis/redimensionar";
 import type { Comodo, TipoComodo } from "@/lib/maquete/tipos";
@@ -44,6 +45,8 @@ interface PainelComodoProps {
   fotos: FotoLocal[];
   imagens: ImagemDoImovel[];
   onRenomear: (nome: string, tipo: TipoComodo) => void;
+  /** `undefined` = automático pelo tipo. */
+  onDefinirPiso: (piso: Acabamento | undefined) => void;
   onRemoverComodo: () => void;
   onAdicionarFoto: (url: string) => void;
   onMoverFoto: (chave: string, delta: -1 | 1) => void;
@@ -61,6 +64,7 @@ export function PainelComodo({
   fotos,
   imagens,
   onRenomear,
+  onDefinirPiso,
   onRemoverComodo,
   onAdicionarFoto,
   onMoverFoto,
@@ -126,6 +130,21 @@ export function PainelComodo({
           </select>
         </label>
       </div>
+      <label className="block text-xs font-medium text-neutral-700 sm:max-w-[50%]">
+        Piso
+        <select
+          value={comodo.piso ?? "auto"}
+          onChange={(e) => onDefinirPiso(e.target.value === "auto" ? undefined : (e.target.value as Acabamento))}
+          className={`${CAMPO} mt-1`}
+        >
+          <option value="auto">Automático ({ROTULOS_ACABAMENTO[acabamentoDoPiso(comodo.tipo)]})</option>
+          {ACABAMENTOS.map((a) => (
+            <option key={a} value={a}>
+              {ROTULOS_ACABAMENTO[a]}
+            </option>
+          ))}
+        </select>
+      </label>
       <p className="text-sm text-neutral-700">
         Área: <strong className="font-semibold tabular-nums">{area.toFixed(1).replace(".", ",")} m²</strong>
         <span className="text-neutral-500"> · {comodo.poligono.length} vértices</span>

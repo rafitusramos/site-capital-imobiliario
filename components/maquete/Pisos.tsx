@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import { DoubleSide, Shape } from "three";
-import { TAMANHO_TEXTURA_M, acabamentoDoPiso } from "@/lib/maquete/acabamentos";
+import { TAMANHO_TEXTURA_M, acabamentoDoComodo } from "@/lib/maquete/acabamentos";
 import type { Comodo } from "@/lib/maquete/tipos";
 import { texturaDoPiso } from "./texturas";
 import { centroDoComodo } from "@/lib/maquete/geometria";
@@ -40,12 +40,12 @@ function Piso({
 
   // Uma cópia por cômodo: a imagem é compartilhada, só a repetição (1 volta = TAMANHO_TEXTURA_M) muda.
   const mapa = useMemo(() => {
-    const acab = acabamentoDoPiso(comodo.tipo);
+    const acab = acabamentoDoComodo({ tipo: comodo.tipo, piso: comodo.piso });
     const t = texturaDoPiso(acab).clone();
     t.repeat.set(1 / TAMANHO_TEXTURA_M[acab], 1 / TAMANHO_TEXTURA_M[acab]);
     t.needsUpdate = true;
     return t;
-  }, [comodo.tipo]);
+  }, [comodo.tipo, comodo.piso]);
   useEffect(() => () => mapa.dispose(), [mapa]);
 
   return (

@@ -1,3 +1,4 @@
+import type { Acabamento } from "./acabamentos";
 import type { TIPOS_MOVEL } from "./catalogo-moveis";
 
 export type TipoComodo =
@@ -36,6 +37,8 @@ export interface Comodo {
   nome: string;
   tipo: TipoComodo;
   poligono: Ponto[];
+  /** Ausente = automático pelo tipo (`acabamentoDoPiso`); presente = escolha do editor. */
+  piso?: Acabamento;
 }
 
 export interface Parede {
