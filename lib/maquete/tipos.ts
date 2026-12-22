@@ -45,6 +45,8 @@ export interface Parede {
   b: Ponto;
   espessura: number;
   externa: boolean;
+  /** Ausente = automático (regra de `mureta.ts`); `true`/`false` = escolha do editor. */
+  mureta?: boolean;
 }
 
 export interface Abertura {
