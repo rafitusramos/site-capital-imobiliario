@@ -28,6 +28,7 @@ export const PALETA = {
   pisoDeck: "#a8815a",
   pisoDeckJunta: "#6f5237",
   pisoCimento: "#bdb8ae",
+  pisoGrama: "#6f8f4e",
   /** Céu da luz hemisférica (branco quente). */
   ceuQuente: "#fff4e2",
   /** Sol da luz direcional (branco quente). */

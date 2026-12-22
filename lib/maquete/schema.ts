@@ -1,5 +1,6 @@
 import { z } from "zod";
 import "@/lib/validations/zod-config";
+import { ACABAMENTOS, type Acabamento } from "./acabamentos";
 import { TIPOS_MOVEL } from "./catalogo-moveis";
 
 const num = z.number().finite();
@@ -33,6 +34,7 @@ export const dadosMaqueteSchema = z
           nome: z.string().max(120),
           tipo: z.enum(TIPOS_COMODO),
           poligono: z.array(ponto).min(3).max(200),
+          piso: z.enum(ACABAMENTOS as [Acabamento, ...Acabamento[]]).optional(),
         }),
       )
       .max(200),

@@ -1,3 +1,4 @@
+import type { Acabamento } from "@/lib/maquete/acabamentos";
 import type { Abertura, Comodo, DadosMaquete, Movel, Parede, Ponto, TipoAbertura, TipoComodo, TipoMovel } from "@/lib/maquete/tipos";
 
 /**
@@ -70,6 +71,17 @@ export function definirMureta(d: DadosMaquete, paredeId: string, valor: boolean 
       return { ...w, mureta: valor };
     }),
   };
+}
+
+/** `undefined` volta para o automático: a chave `piso` sai do cômodo (nunca fica `undefined` literal). */
+export function definirPiso(d: DadosMaquete, comodoId: string, piso: Acabamento | undefined): DadosMaquete {
+  return mapearComodo(d, comodoId, (c) => {
+    if (piso === undefined) {
+      const { piso: _removido, ...resto } = c;
+      return resto;
+    }
+    return { ...c, piso };
+  });
 }
 
 export function moverAbertura(d: DadosMaquete, aberturaId: string, a: Ponto, b: Ponto): DadosMaquete {

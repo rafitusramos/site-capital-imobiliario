@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ESPESSURA_BASE, TAMANHO_TEXTURA_M, acabamentoDoPiso } from "@/lib/maquete/acabamentos";
+import {
+  ACABAMENTOS,
+  ESPESSURA_BASE,
+  ROTULOS_ACABAMENTO,
+  TAMANHO_TEXTURA_M,
+  acabamentoDoComodo,
+  acabamentoDoPiso,
+} from "@/lib/maquete/acabamentos";
 import type { TipoComodo } from "@/lib/maquete/tipos";
 
 const ESPERADO: Record<TipoComodo, string> = {
@@ -36,7 +43,30 @@ describe("constantes", () => {
   });
 
   it("valores combinados", () => {
-    expect(TAMANHO_TEXTURA_M).toEqual({ madeira: 1.2, ceramica: 0.6, deck: 1.0, cimento: 2.0 });
+    expect(TAMANHO_TEXTURA_M).toEqual({ madeira: 1.2, ceramica: 0.6, deck: 1.0, cimento: 2.0, grama: 1.5 });
     expect(ESPESSURA_BASE).toBe(0.15);
+  });
+
+  it("acabamentos disponíveis, na ordem do seletor, com rótulos", () => {
+    expect(ACABAMENTOS).toEqual(["madeira", "ceramica", "deck", "cimento", "grama"]);
+    expect(ROTULOS_ACABAMENTO).toEqual({
+      madeira: "Madeira",
+      ceramica: "Cerâmica",
+      deck: "Deck",
+      cimento: "Cimento",
+      grama: "Gramado",
+    });
+  });
+});
+
+describe("acabamentoDoComodo", () => {
+  it("sem escolha segue o automático do tipo (externo continua deck)", () => {
+    expect(acabamentoDoComodo({ tipo: "externo" })).toBe("deck");
+    expect(acabamentoDoComodo({ tipo: "cozinha" })).toBe("ceramica");
+  });
+
+  it("a escolha do editor vence o tipo", () => {
+    expect(acabamentoDoComodo({ tipo: "externo", piso: "grama" })).toBe("grama");
+    expect(acabamentoDoComodo({ tipo: "sala", piso: "ceramica" })).toBe("ceramica");
   });
 });

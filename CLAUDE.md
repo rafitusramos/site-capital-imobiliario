@@ -37,7 +37,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 `content/blog/` são referência histórica do texto migrado, não fonte de
 renderização.
 
-Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2428 passando + 1 *expected fail*, que é intencional
+Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2436 passando + 1 *expected fail*, que é intencional
 e deve continuar existindo. Cobertura: `npm run test:cobertura` (v8, só `lib/` e
 `app/actions/`); o CI roda este comando e **falha abaixo do piso** de `vitest.config.ts`
 (linha de base de 2026-12-21: 78,60% instruções, 75,95% ramos, 81,80% funções, 80,97% linhas;
@@ -471,6 +471,12 @@ Visualizador 3D de planta por tipologia na página do lançamento, com editor 2D
   1,10 m (`ALTURA_GUARDA_CORPO`) com corrimão, em `components/maquete/Mureta.tsx`; fora do corte de parede,
   sem vão de porta/janela. No editor, o select "Mureta de varanda" (Automático/Sim/Não, `definirMureta`) vale
   para a parede selecionada; "Automático" remove a chave. Sem migration.
+- **Piso por cômodo**: `Comodo.piso?: Acabamento` (opcional; ausente = automático por tipo, `acabamentoDoPiso`,
+  que não muda: `externo` segue deck). `acabamentoDoComodo` (`lib/maquete/acabamentos.ts`) é o ponto único que o
+  renderizador usa. Acabamento novo `grama` (textura em canvas, repetição 1,5 m, sem arquivo em `public/`). No
+  editor, o select "Piso" do `PainelComodo` (`definirPiso`) lista Automático + os 5 acabamentos; "Automático"
+  remove a chave, e trocar o tipo do cômodo não apaga a escolha. Sem migration (`dados` é jsonb; o zod recusa valor
+  desconhecido).
 - **Editor**: além de cômodos, cria, move e apaga parede, abertura e móvel (botões "+ Parede", "+ Porta",
   "+ Janela", "+ Móvel", "Excluir item"; setas e Delete no teclado).
 
