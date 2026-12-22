@@ -21,6 +21,10 @@ test.describe("maquete 3D pública", () => {
     const MARCA_3D = "WebGLRenderer";
     const jsCom3d: string[] = [];
     const leituras: Promise<void>[] = [];
+    const erros: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error") erros.push(m.text());
+    });
     page.on("response", (r) => {
       if (!r.url().includes("/_next/static/") || !r.url().endsWith(".js")) return;
       leituras.push(
@@ -43,10 +47,16 @@ test.describe("maquete 3D pública", () => {
 
     const botao = page.getByRole("button", { name: /Ver em 3D|Maquete 3D/ }).first();
     await botao.click();
-    const dialogo = page.getByRole("dialog");
+    // O banner de cookies também é role="dialog": filtra pelo nome do visualizador.
+    const dialogo = page.getByRole("dialog", { name: /Maquete 3D/ });
     await expect(dialogo).toBeVisible();
     await expect.poll(async () => (await Promise.all(leituras), jsCom3d.length), { message: "JS do three após o clique" }).toBeGreaterThan(0);
     await expect(dialogo.getByText("Maquete ilustrativa — medidas aproximadas")).toBeVisible();
+    await expect(dialogo.locator("canvas").first()).toBeVisible();
+    expect(
+      erros.filter((e) => /Content Security Policy|CSP|WebGL/i.test(e)),
+      "erro de CSP/WebGL no console",
+    ).toEqual([]);
 
     await page.keyboard.press("Escape");
     await expect(dialogo).toBeHidden();
