@@ -303,6 +303,60 @@ const CONSTRUTORES: Record<keyof typeof TIPOS_MOVEL, Construtor> = {
   outro,
 };
 
+const FORMAS_PLANAS: ReadonlySet<FormaPeca> = new Set(["caixa", "caixa_arredondada"]);
+/** Recuo da peça de baixo quando duas faces cairiam no mesmo plano (5 mm). */
+const RECUO = 0.005;
+const FOLGA_COPLANAR = 1e-4;
+
+/**
+ * Desfaz faces coplanares (z-fighting): quando uma peça posterior tem uma face
+ * no mesmo plano, voltada para o mesmo lado, de uma peça anterior (frente de porta
+ * sobre o corpo, cuba sobre o tampo, cabeceira sobre a base), a anterior recua
+ * `RECUO` nessa face. A posterior fica 5 mm saliente e nada sai do retângulo. A
+ * face de baixo (y mínimo) não conta: ninguém a vê.
+ */
+function separarFacesCoplanares(pecas: Peca[]): Peca[] {
+  const lim = pecas.map((q) => ({
+    min: q.centro.map((c, i) => c - q.tamanho[i] / 2),
+    max: q.centro.map((c, i) => c + q.tamanho[i] / 2),
+  }));
+  for (let passada = 0; passada < 8; passada++) {
+    let mudou = false;
+    for (let j = 1; j < pecas.length; j++) {
+      if (!FORMAS_PLANAS.has(pecas[j].forma)) continue;
+      for (let i = 0; i < j; i++) {
+        if (!FORMAS_PLANAS.has(pecas[i].forma)) continue;
+        for (let eixo = 0; eixo < 3; eixo++) {
+          for (const sinal of [-1, 1]) {
+            if (eixo === 1 && sinal === -1) continue;
+            const pi = sinal < 0 ? lim[i].min[eixo] : lim[i].max[eixo];
+            const pj = sinal < 0 ? lim[j].min[eixo] : lim[j].max[eixo];
+            if (Math.abs(pi - pj) > FOLGA_COPLANAR) continue;
+            const sobrepoe = [0, 1, 2]
+              .filter((e) => e !== eixo)
+              .every(
+                (e) =>
+                  Math.min(lim[i].max[e], lim[j].max[e]) - Math.max(lim[i].min[e], lim[j].min[e]) >
+                  FOLGA_COPLANAR,
+              );
+            if (!sobrepoe) continue;
+            const recuo = Math.min(RECUO, (lim[i].max[eixo] - lim[i].min[eixo]) * 0.25);
+            if (sinal < 0) lim[i].min[eixo] += recuo;
+            else lim[i].max[eixo] -= recuo;
+            mudou = true;
+          }
+        }
+      }
+    }
+    if (!mudou) break;
+  }
+  return pecas.map((q, k) => ({
+    ...q,
+    centro: lim[k].min.map((v, e) => (v + lim[k].max[e]) / 2) as [number, number, number],
+    tamanho: lim[k].min.map((v, e) => lim[k].max[e] - v) as [number, number, number],
+  }));
+}
+
 function chaveDoTipo(tipo: string): keyof typeof TIPOS_MOVEL {
   return Object.prototype.hasOwnProperty.call(TIPOS_MOVEL, tipo)
     ? (tipo as keyof typeof TIPOS_MOVEL)
@@ -319,5 +373,5 @@ export function pecasDoMovel(tipo: string, largura: number, profundidade: number
   const { altura, cor } = TIPOS_MOVEL[chave];
   const m = new Montador(Math.max(largura, MINIMO), Math.max(profundidade, MINIMO), altura);
   CONSTRUTORES[chave](m, cor);
-  return m.pecas;
+  return separarFacesCoplanares(m.pecas);
 }

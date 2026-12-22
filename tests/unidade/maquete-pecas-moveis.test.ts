@@ -60,4 +60,46 @@ describe("pecasDoMovel", () => {
     expect(altas.length).toBeGreaterThanOrEqual(1);
     for (const p of altas) expect(p.centro[2]).toBeLessThan(0);
   });
+
+  describe("faces coplanares (z-fighting)", () => {
+    const FORMAS_PLANAS = new Set(["caixa", "caixa_arredondada"]);
+    const FOLGA = 1e-4;
+
+    /** Faces visíveis (todas, menos a de baixo) de uma peça de faces planas. */
+    function faces(peca: Peca) {
+      const out: { eixo: number; sinal: number; plano: number; min: number[]; max: number[] }[] = [];
+      const min = peca.centro.map((c, i) => c - peca.tamanho[i] / 2);
+      const max = peca.centro.map((c, i) => c + peca.tamanho[i] / 2);
+      for (let eixo = 0; eixo < 3; eixo++) {
+        for (const sinal of [-1, 1]) {
+          if (eixo === 1 && sinal === -1) continue;
+          out.push({ eixo, sinal, plano: sinal < 0 ? min[eixo] : max[eixo], min, max });
+        }
+      }
+      return out;
+    }
+
+    for (const tipo of TIPOS) {
+      for (const [l, p] of TAMANHOS) {
+        it(`${tipo} ${l}x${p}: nenhum par de peças divide face no mesmo plano`, () => {
+          const pecas = pecasDoMovel(tipo, l, p).filter((q) => FORMAS_PLANAS.has(q.forma));
+          const todas = pecas.map((q, i) => ({ i, faces: faces(q) }));
+          for (let a = 0; a < todas.length; a++) {
+            for (let b = a + 1; b < todas.length; b++) {
+              for (const fa of todas[a].faces) {
+                for (const fb of todas[b].faces) {
+                  if (fa.eixo !== fb.eixo || fa.sinal !== fb.sinal) continue;
+                  if (Math.abs(fa.plano - fb.plano) > FOLGA) continue;
+                  const sobrepoe = [0, 1, 2]
+                    .filter((e) => e !== fa.eixo)
+                    .every((e) => Math.min(fa.max[e], fb.max[e]) - Math.max(fa.min[e], fb.min[e]) > FOLGA);
+                  expect(sobrepoe, `${tipo}: peças ${a} e ${b} dividem a face eixo ${fa.eixo} sinal ${fa.sinal}`).toBe(false);
+                }
+              }
+            }
+          }
+        });
+      }
+    }
+  });
 });

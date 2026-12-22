@@ -38,6 +38,18 @@ export interface CenaMaqueteProps {
 
 const OPACIDADE_ACIMA = 0.15;
 
+/** Identificador estável por objeto `dados`: muda quando o editor devolve um novo. */
+const IDS_DE_DADOS = new WeakMap<object, number>();
+let proximoIdDeDados = 0;
+function idDeDados(dados: DadosMaquete): number {
+  let id = IDS_DE_DADOS.get(dados);
+  if (id === undefined) {
+    id = ++proximoIdDeDados;
+    IDS_DE_DADOS.set(dados, id);
+  }
+  return id;
+}
+
 function pavimentoSelecionado(dados: DadosMaquete, estado: EstadoNavegacao): string | undefined {
   if (estado.modo === "visao_geral") return estado.pavimentoId;
   return dados.comodos.find((c) => c.id === estado.comodoId)?.pavimento_id;
@@ -70,6 +82,7 @@ function Pavimentos({
   );
 
   const limites = useMemo(() => limitesDaPlanta(dados), [dados]);
+  const versaoDosDados = useMemo(() => idDeDados(dados), [dados]);
   const pavimentoMaisBaixo = useMemo(
     () =>
       dados.pavimentos.reduce<(typeof dados.pavimentos)[number] | undefined>(
@@ -105,9 +118,10 @@ function Pavimentos({
           </group>
         );
       })}
-      {/* frames={1}: a sombra de contato é cozida uma vez; a chave refaz se a planta mudar. */}
+      {/* frames={1}: a sombra de contato é cozida uma vez por versão de `dados` (a key a refaz a cada
+          edição no editor) e quando troca o pavimento selecionado (os demais ficam fantasmas). */}
       <ContactShadows
-        key={`${limites.minX}:${limites.maxX}:${limites.minZ}:${limites.maxZ}:${camadas.length}:${dados.moveis.length}`}
+        key={`${versaoDosDados}:${selecionado ?? ""}`}
         frames={1}
         position={[
           (limites.minX + limites.maxX) / 2,
