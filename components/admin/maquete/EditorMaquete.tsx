@@ -15,6 +15,7 @@ import { ConfirmarAcao } from "@/components/admin/ConfirmarAcao";
 import { useGuardaAlteracoes } from "@/components/admin/useGuardaAlteracoes";
 import { useToast } from "@/lib/admin/toast";
 import { areaTotalComodos, calibrarEscala } from "@/lib/maquete/calibrar";
+import { ehMureta } from "@/lib/maquete/mureta";
 import { dadosMaqueteSchema } from "@/lib/maquete/schema";
 import { TIPOS_MOVEL } from "@/lib/maquete/catalogo-moveis";
 import type { DadosMaquete, TipoAbertura, TipoMovel } from "@/lib/maquete/tipos";
@@ -23,6 +24,7 @@ import { BandejaFotos } from "./BandejaFotos";
 import {
   adicionarItem,
   assinaturaFotos,
+  definirMureta,
   fotosParaGravar,
   novaAbertura,
   novaParede,
@@ -223,6 +225,9 @@ function EditorComMaquete({
     setSelecionadoIdBruto(null);
     setItemSel({ colecao, id: item.id });
   }
+
+  const paredeSel = itemSel?.colecao === "paredes" ? dados.paredes.find((w) => w.id === itemSel.id) : undefined;
+  const valorMureta = paredeSel?.mureta === undefined ? "auto" : paredeSel.mureta ? "sim" : "nao";
 
   function excluirItemSelecionado() {
     if (!itemSel) return;
@@ -492,6 +497,26 @@ function EditorComMaquete({
             >
               + Móvel
             </button>
+            {itemSel?.colecao === "paredes" ? (
+              <>
+                <label className="text-sm font-semibold text-[var(--abissal)]" htmlFor="mureta-varanda">
+                  Mureta de varanda
+                </label>
+                <select
+                  id="mureta-varanda"
+                  value={valorMureta}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setDados(definirMureta(dados, itemSel.id, v === "sim" ? true : v === "nao" ? false : undefined));
+                  }}
+                  className="min-h-10 rounded-md border border-neutral-300 px-2 text-sm"
+                >
+                  <option value="auto">Automático{paredeSel && ehMureta({ ...paredeSel, mureta: undefined }, dados) ? " (mureta)" : ""}</option>
+                  <option value="sim">Sim</option>
+                  <option value="nao">Não</option>
+                </select>
+              </>
+            ) : null}
             <button
               type="button"
               disabled={!itemSel}

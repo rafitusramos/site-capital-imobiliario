@@ -11,6 +11,13 @@ export const PALETA = {
   branco: "#fcfaf4",
   /** Tampa da parede (face de cima): areia mais escura, para o corte ler como seção. */
   tampa: "#a89d88",
+  /** Face externa da mureta de varanda: alvenaria cinza-azulada. */
+  mureta: "#8fa3ad",
+  /** Topo da mureta: tom claro, para a borda ler contra o acabamento. */
+  muretaTopo: "#e6e2d8",
+  /** Guarda-corpo: vidro (translúcido) e corrimão metálico claro. */
+  vidro: "#cfe3ea",
+  corrimao: "#b9bfc2",
   /** Topo da laje-base: neutro claro, um tom abaixo do marfim, para os vãos entre cômodos não virarem buraco preto. */
   baseTopo: "#d6cfbf",
   /** Cores-base das texturas de piso (desenhadas em canvas, ver texturas.ts). */

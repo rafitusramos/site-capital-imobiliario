@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { ehMureta } from "@/lib/maquete/mureta";
 import type { DadosMaquete, Ponto } from "@/lib/maquete/tipos";
 import {
   PASSO_TECLADO_GRANDE_M,
@@ -226,6 +227,7 @@ export function Planta2D({
             stroke="var(--abissal)"
             strokeOpacity={parede?.id === w.id ? 0.9 : 0.4}
             strokeWidth={Math.max(w.espessura / mpp, raio / 3)}
+            strokeDasharray={ehMureta(w, dados) ? `${raio} ${raio / 2}` : undefined}
           />
           <line x1={px(w.a)[0]} y1={px(w.a)[1]} x2={px(w.b)[0]} y2={px(w.b)[1]} stroke="transparent" strokeWidth={raio * 2} />
         </g>
