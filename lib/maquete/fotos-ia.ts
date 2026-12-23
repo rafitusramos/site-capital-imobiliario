@@ -213,7 +213,7 @@ export function descreverPlanta(dados: DadosMaquete): string {
     );
     return `- "${c.nome}" (${ROTULO_TIPO[c.tipo] ?? "ambiente"}): piso ${piso}; móveis: ${moveis.length ? moveis.join(", ") : "nenhum"}; aberturas: ${aberturas.length ? aberturas.join(", ") : "nenhuma"}`;
   });
-  return ["Cômodos da planta (coordenadas da imagem, Y para baixo):", ...linhas].join("\n");
+  return ["Cômodos da planta:", ...linhas].join("\n");
 }
 
 /** Instrução da planta humanizada. A imagem 1 é a planta original; a 2, a tentativa anterior (se houver). */

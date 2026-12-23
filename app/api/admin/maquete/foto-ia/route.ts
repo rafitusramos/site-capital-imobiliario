@@ -18,12 +18,12 @@ import {
 
 /**
  * Gera a foto de um cômodo por IA a partir da vista 3D enviada pelo editor (+ fotos de referência).
- * Síncrona (`maxDuration = 120`). Nunca grava no banco nem no storage: devolve um data URL e
+ * Síncrona (`maxDuration = 300`). Nunca grava no banco nem no storage: devolve um data URL e
  * quem decide salvar é o editor, pelo fluxo normal de upload (que queima o aviso "ilustrativa").
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const SEM_CACHE = { "Cache-Control": "no-store" };
 const erro = (mensagem: string, status: number) => Response.json({ erro: mensagem }, { status, headers: SEM_CACHE });

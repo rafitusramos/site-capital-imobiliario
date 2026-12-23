@@ -162,7 +162,7 @@ describe("planta para a IA", () => {
 
   test("descreverPlanta lista cada cômodo com tipo, piso, móveis e aberturas", () => {
     const d = descreverPlanta(dados);
-    expect(d).toContain("Cômodos da planta (coordenadas da imagem, Y para baixo):");
+    expect(d).toContain("Cômodos da planta:");
     expect(d).toContain('- "Quintal" (área externa): piso gramado');
     expect(d).toContain('porta de correr para "Sala"');
     expect(d).toContain("janela para o exterior");
