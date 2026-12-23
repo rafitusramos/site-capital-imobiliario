@@ -6,11 +6,13 @@ vi.mock("@/lib/maquete/config", async (orig) => ({
   ...(await orig<typeof import("@/lib/maquete/config")>()),
   configGeminiImagem: vi.fn(),
 }));
-vi.mock("@/lib/maquete/gemini", () => ({ gerarFotoComodo: vi.fn() }));
+vi.mock("@/lib/maquete/gemini", () => ({ gerarImagemGemini: vi.fn() }));
+vi.mock("@/lib/maquete/imagem-ia", () => ({ normalizarJpeg: vi.fn(async () => ({ mime: "image/jpeg", base64: "SlBH" })) }));
 
 import { createClient } from "@/lib/supabase/server";
 import { configGeminiImagem } from "@/lib/maquete/config";
-import { gerarFotoComodo } from "@/lib/maquete/gemini";
+import { gerarImagemGemini } from "@/lib/maquete/gemini";
+import { normalizarJpeg } from "@/lib/maquete/imagem-ia";
 import { POST } from "@/app/api/admin/maquete/foto-ia/route";
 
 const MQ = "11111111-1111-4111-8111-111111111111";
@@ -76,7 +78,7 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
     const falso = preparar({ papel: "corretor" });
     expect((await POST(pedido(corpoOk))).status).toBe(403);
     expect(falso.chamadas.filter((c) => c.tabela !== "profiles")).toEqual([]);
-    expect(gerarFotoComodo).not.toHaveBeenCalled();
+    expect(gerarImagemGemini).not.toHaveBeenCalled();
   });
   test("400 para corpo inválido", async () => {
     preparar();
@@ -87,7 +89,7 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
     preparar();
     const grande = `data:image/png;base64,${Buffer.alloc(4 * 1024 * 1024).toString("base64")}`;
     expect((await POST(pedido({ ...corpoOk, vista: grande }))).status).toBe(400);
-    expect(gerarFotoComodo).not.toHaveBeenCalled();
+    expect(gerarImagemGemini).not.toHaveBeenCalled();
   });
   test("503 sem a chave", async () => {
     preparar({ chave: false });
@@ -102,7 +104,7 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
     const falso = preparar();
     programarLeituras(falso);
     expect((await POST(pedido({ ...corpoOk, comodoId: "nao-existe" }))).status).toBe(400);
-    expect(gerarFotoComodo).not.toHaveBeenCalled();
+    expect(gerarImagemGemini).not.toHaveBeenCalled();
   });
 
   test("referência fora do bucket não é baixada; falha numa referência segue com as outras", async () => {
@@ -117,12 +119,12 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
     const f = vi.fn(async (url: string) => (url.endsWith("falha.webp") ? Promise.reject(new DOMException("t", "TimeoutError")) : png()));
     vi.stubGlobal("fetch", f);
     vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(gerarFotoComodo).mockResolvedValue({ imagem: { mime: "image/png", base64: "QUJD" } });
+    vi.mocked(gerarImagemGemini).mockResolvedValue({ imagem: { mime: "image/png", base64: "QUJD" } });
     const r = await POST(pedido(corpoOk));
     expect(r.status).toBe(200);
     const urls = f.mock.calls.map((c) => c[0]);
     expect(urls).not.toContain("https://evil.test/a.webp");
-    const [entradas, prompt] = vi.mocked(gerarFotoComodo).mock.calls[0];
+    const [entradas, prompt] = vi.mocked(gerarImagemGemini).mock.calls[0];
     expect(entradas).toHaveLength(2); // vista + ok.webp
     expect(entradas[0].mime).toBe("image/png");
     expect(prompt).toContain("Sala");
@@ -139,7 +141,7 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
         ],
       });
       vi.spyOn(console, "error").mockImplementation(() => {});
-      vi.mocked(gerarFotoComodo).mockResolvedValue({ imagem: { mime: "image/png", base64: "QUJD" } });
+      vi.mocked(gerarImagemGemini).mockResolvedValue({ imagem: { mime: "image/png", base64: "QUJD" } });
     };
     const fluxo = (tamanhos: number[], onPull?: () => void, onCancel?: () => void) => {
       let i = 0;
@@ -167,7 +169,7 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
       vi.stubGlobal("fetch", f);
       expect((await POST(pedido(corpoOk))).status).toBe(200);
       expect(f.mock.calls.every((c) => (c[1] as RequestInit).redirect === "error")).toBe(true);
-      expect(vi.mocked(gerarFotoComodo).mock.calls[0][0]).toHaveLength(2); // vista + ok
+      expect(vi.mocked(gerarImagemGemini).mock.calls[0][0]).toHaveLength(2); // vista + ok
     });
 
     test("referência com tipo que não é png/jpeg/webp (ex.: svg, gif) é ignorada com console.error", async () => {
@@ -177,7 +179,7 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
       );
       vi.stubGlobal("fetch", f);
       expect((await POST(pedido(corpoOk))).status).toBe(200);
-      expect(vi.mocked(gerarFotoComodo).mock.calls[0][0]).toHaveLength(2); // vista + ok
+      expect(vi.mocked(gerarImagemGemini).mock.calls[0][0]).toHaveLength(2); // vista + ok
       expect(console.error).toHaveBeenCalled();
     });
 
@@ -194,7 +196,7 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
       );
       expect((await POST(pedido(corpoOk))).status).toBe(200);
       expect(pull).not.toHaveBeenCalled();
-      expect(vi.mocked(gerarFotoComodo).mock.calls[0][0]).toHaveLength(2);
+      expect(vi.mocked(gerarImagemGemini).mock.calls[0][0]).toHaveLength(2);
     });
 
     test("sem content-length, corpo maior que o teto: ignorada e leitura abortada", async () => {
@@ -210,14 +212,14 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
       );
       expect((await POST(pedido(corpoOk))).status).toBe(200);
       expect(cancel).toHaveBeenCalled();
-      expect(vi.mocked(gerarFotoComodo).mock.calls[0][0]).toHaveLength(2);
+      expect(vi.mocked(gerarImagemGemini).mock.calls[0][0]).toHaveLength(2);
     });
   });
 
   test("Gemini SEM_IMAGEM → 422 com a mensagem", async () => {
     const falso = preparar();
     programarLeituras(falso);
-    vi.mocked(gerarFotoComodo).mockResolvedValue({ erro: "SEM_IMAGEM" });
+    vi.mocked(gerarImagemGemini).mockResolvedValue({ erro: "SEM_IMAGEM" });
     const r = await POST(pedido(corpoOk));
     expect(r.status).toBe(422);
     expect(await r.json()).toEqual({ erro: "A IA não devolveu uma imagem. Tente gerar de novo." });
@@ -225,14 +227,14 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
   test("GEMINI_TEMPO → 504", async () => {
     const falso = preparar();
     programarLeituras(falso);
-    vi.mocked(gerarFotoComodo).mockResolvedValue({ erro: "GEMINI_TEMPO" });
+    vi.mocked(gerarImagemGemini).mockResolvedValue({ erro: "GEMINI_TEMPO" });
     expect((await POST(pedido(corpoOk))).status).toBe(504);
   });
   test("GEMINI_FALHOU → 502 com console.error", async () => {
     const falso = preparar();
     programarLeituras(falso);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(gerarFotoComodo).mockResolvedValue({ erro: "GEMINI_FALHOU" });
+    vi.mocked(gerarImagemGemini).mockResolvedValue({ erro: "GEMINI_FALHOU" });
     expect((await POST(pedido(corpoOk))).status).toBe(502);
     expect(log).toHaveBeenCalled();
   });
@@ -240,11 +242,22 @@ describe("POST /api/admin/maquete/foto-ia/", () => {
   test("200 devolve data URL e nunca escreve", async () => {
     const falso = preparar();
     programarLeituras(falso);
-    vi.mocked(gerarFotoComodo).mockResolvedValue({ imagem: { mime: "image/png", base64: "QUJD" } });
+    vi.mocked(gerarImagemGemini).mockResolvedValue({ imagem: { mime: "image/png", base64: "QUJD" } });
     const r = await POST(pedido(corpoOk));
     expect(r.status).toBe(200);
-    expect((await r.json()).imagem).toBe("data:image/png;base64,QUJD");
+    expect((await r.json()).imagem).toBe("data:image/jpeg;base64,SlBH");
+    expect(normalizarJpeg).toHaveBeenCalledWith("QUJD");
+    expect(vi.mocked(gerarImagemGemini).mock.calls[0][3]).toEqual({ proporcao: "4:3" });
     expect(falso.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
     expect(falso.chamadasRpc).toEqual([]);
+  });
+
+  test("502 quando a recompressão da imagem falha", async () => {
+    const falso = preparar();
+    programarLeituras(falso);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(gerarImagemGemini).mockResolvedValue({ imagem: { mime: "image/png", base64: "QUJD" } });
+    vi.mocked(normalizarJpeg).mockRejectedValueOnce(new Error("sharp"));
+    expect((await POST(pedido(corpoOk))).status).toBe(502);
   });
 });

@@ -3,7 +3,13 @@ import {
   LIMITE_REFERENCIAS,
   VISTA_MAX_BYTES,
   lerDataUrl,
-  lerImagemDaResposta,
+  ROTULO_ABERTURA,
+  ROTULO_TIPO,
+  aberturasDoComodo,
+  descreverPlanta,
+  lerImagemDaInteracao,
+  montarPromptPlantaHumanizada,
+  proporcaoMaisProxima,
   montarPromptFoto,
   moveisDoComodo,
   selecionarReferencias,
@@ -97,21 +103,87 @@ describe("montarPromptFoto", () => {
   });
 });
 
-describe("lerImagemDaResposta", () => {
-  const parte = (p: unknown) => ({ candidates: [{ content: { parts: p } }] });
-  test("ignora parte thought e devolve inlineData", () => {
-    const r = lerImagemDaResposta(parte([{ thought: true, inlineData: { mimeType: "image/png", data: "PENSANDO" } }, { inlineData: { mimeType: "image/png", data: "AAA" } }]));
-    expect(r).toEqual({ mime: "image/png", base64: "AAA" });
+describe("lerImagemDaInteracao", () => {
+  test("pega a última imagem de model_output e ignora thought", () => {
+    const json = {
+      steps: [
+        { type: "thought", content: [{ type: "image", mime_type: "image/png", data: "PENSA" }] },
+        { type: "model_output", content: [{ type: "text", text: "ok" }, { type: "image", mime_type: "image/png", data: "A1" }, { type: "image", data: "A2" }] },
+      ],
+    };
+    expect(lerImagemDaInteracao(json)).toEqual({ mime: "image/jpeg", base64: "A2" });
   });
-  test("aceita inline_data", () => {
-    expect(lerImagemDaResposta(parte([{ inline_data: { mime_type: "image/jpeg", data: "BBB" } }]))).toEqual({ mime: "image/jpeg", base64: "BBB" });
+  test("só thought, vazio, null ou formato estranho → null", () => {
+    expect(lerImagemDaInteracao({ steps: [{ type: "thought", content: [{ type: "image", data: "X" }] }] })).toBeNull();
+    expect(lerImagemDaInteracao({ steps: [{ type: "model_output", content: [{ type: "image", data: "" }] }] })).toBeNull();
+    expect(lerImagemDaInteracao({})).toBeNull();
+    expect(lerImagemDaInteracao(null)).toBeNull();
+    expect(lerImagemDaInteracao("x")).toBeNull();
+    expect(lerImagemDaInteracao({ steps: "x" })).toBeNull();
+    expect(lerImagemDaInteracao({ steps: [null, { type: "model_output", content: null }] })).toBeNull();
   });
-  test("só texto → null", () => {
-    expect(lerImagemDaResposta(parte([{ text: "oi" }]))).toBeNull();
+  test("aceita também outputs[] com type image", () => {
+    expect(lerImagemDaInteracao({ outputs: [{ type: "image", mime_type: "image/png", data: "B" }] })).toEqual({ mime: "image/png", base64: "B" });
   });
-  test("{} e null → null", () => {
-    expect(lerImagemDaResposta({})).toBeNull();
-    expect(lerImagemDaResposta(null)).toBeNull();
+  test("aceita mimeType em camelCase", () => {
+    expect(lerImagemDaInteracao({ outputs: [{ type: "image", mimeType: "image/webp", data: "C" }] })).toEqual({ mime: "image/webp", base64: "C" });
+  });
+});
+
+describe("proporcaoMaisProxima", () => {
+  test("escolhe a proporção suportada mais próxima", () => {
+    expect(proporcaoMaisProxima(1920, 1700)).toBe("5:4");
+    expect(proporcaoMaisProxima(1000, 1000)).toBe("1:1");
+    expect(proporcaoMaisProxima(1600, 900)).toBe("16:9");
+    expect(proporcaoMaisProxima(900, 1600)).toBe("9:16");
+  });
+});
+
+describe("planta para a IA", () => {
+  const sala: Comodo = { id: "s", pavimento_id: "p", nome: "Sala", tipo: "sala", poligono: [[0, 0], [4, 0], [4, 3], [0, 3]] };
+  const quintal: Comodo = { id: "q", pavimento_id: "p", nome: "Quintal", tipo: "externo", piso: "grama", poligono: [[0, 3], [4, 3], [4, 6], [0, 6]] };
+  const dados = {
+    comodos: [sala, quintal],
+    paredes: [],
+    aberturas: [
+      { id: "a1", pavimento_id: "p", tipo: "porta_correr", a: [1, 3], b: [3, 3] },
+      { id: "a2", pavimento_id: "p", tipo: "janela", a: [0, 1], b: [0, 2] },
+      { id: "a3", pavimento_id: "outro", tipo: "porta", a: [1, 3], b: [3, 3] },
+    ],
+    moveis: [{ id: "m1", pavimento_id: "p", tipo: "sofa", centro: [2, 1], largura: 2, profundidade: 1, rotacao_graus: 0 }],
+  } as unknown as DadosMaquete;
+
+  test("aberturasDoComodo identifica o vizinho de cada lado da abertura", () => {
+    expect(aberturasDoComodo(dados, quintal)).toEqual([{ tipo: "porta_correr", levaA: "Sala" }]);
+    const daSala = aberturasDoComodo(dados, sala);
+    expect(daSala).toHaveLength(2);
+    expect(daSala).toEqual(expect.arrayContaining([{ tipo: "porta_correr", levaA: "Quintal" }, { tipo: "janela", levaA: null }]));
+  });
+
+  test("descreverPlanta lista cada cômodo com tipo, piso, móveis e aberturas", () => {
+    const d = descreverPlanta(dados);
+    expect(d).toContain("Cômodos da planta (coordenadas da imagem, Y para baixo):");
+    expect(d).toContain('- "Quintal" (área externa): piso gramado');
+    expect(d).toContain('porta de correr para "Sala"');
+    expect(d).toContain("janela para o exterior");
+    expect(d).toContain("móveis: sofa");
+    expect(d).toContain("móveis: nenhum");
+  });
+
+  test("montarPromptPlantaHumanizada", () => {
+    const p = montarPromptPlantaHumanizada({ descricao: "DESC", comAnterior: false });
+    expect(p).toContain("axonométrica");
+    expect(p).toContain("DESC");
+    expect(p).toMatch(/sem textos?/i);
+    expect(p).not.toMatch(/imagem 2/i);
+    const c = montarPromptPlantaHumanizada({ descricao: "DESC", comAnterior: true, correcao: "a suíte vai até o muro" });
+    expect(c).toContain("a suíte vai até o muro");
+    expect(c).toMatch(/imagem 2/i);
+  });
+
+  test("rótulos exportados", () => {
+    expect(ROTULO_TIPO.sala).toBe("sala de estar");
+    expect(ROTULO_ABERTURA).toEqual({ porta: "porta", porta_correr: "porta de correr", janela: "janela", porta_janela: "porta-janela" });
   });
 });
 

@@ -2,9 +2,10 @@
  * Foto do cômodo por IA: funções puras (sem `server-only`, sem Supabase), usadas pela rota
  * `POST /api/admin/maquete/foto-ia/` e travadas em tests/unidade/maquete-fotos-ia.test.ts.
  */
-import { ROTULOS_ACABAMENTO, type Acabamento } from "./acabamentos";
+import { ROTULOS_ACABAMENTO, acabamentoDoComodo, type Acabamento } from "./acabamentos";
 import { TIPOS_MOVEL } from "./catalogo-moveis";
-import type { Comodo, DadosMaquete, Ponto, TipoComodo } from "./tipos";
+import type { Comodo, DadosMaquete, Ponto, TipoAbertura, TipoComodo } from "./tipos";
+import { pontoNoPoligono } from "./vista";
 
 /** Tamanho máximo da vista (captura do canvas 3D) enviada pelo editor. */
 export const VISTA_MAX_BYTES = 3 * 1024 * 1024;
@@ -61,7 +62,7 @@ export function selecionarReferencias(a: {
   return saida;
 }
 
-const ROTULO_TIPO: Record<TipoComodo, string> = {
+export const ROTULO_TIPO: Record<TipoComodo, string> = {
   sala: "sala de estar",
   dormitorio: "dormitório",
   suite: "suíte",
@@ -103,33 +104,132 @@ export function montarPromptFoto(c: {
   return linhas.join("\n");
 }
 
-type ParteImagem = {
-  thought?: boolean;
-  inlineData?: { mimeType?: string; data?: string };
-  inline_data?: { mime_type?: string; data?: string };
-};
+type BlocoImagem = { type?: string; data?: unknown; mime_type?: unknown; mimeType?: unknown };
 
-/** Primeira imagem da resposta do Gemini, ignorando partes de pensamento. */
-export function lerImagemDaResposta(json: unknown): { mime: string; base64: string } | null {
-  const partes = (json as { candidates?: { content?: { parts?: ParteImagem[] } }[] } | null)?.candidates?.[0]?.content?.parts;
-  if (!Array.isArray(partes)) return null;
-  for (const p of partes) {
-    if (!p || p.thought) continue;
-    const d = p.inlineData ?? p.inline_data;
-    const mime = p.inlineData?.mimeType ?? p.inline_data?.mime_type;
-    if (d?.data && mime) return { mime, base64: d.data };
+function ultimaImagem(blocos: unknown): { mime: string; base64: string } | null {
+  if (!Array.isArray(blocos)) return null;
+  let achada: { mime: string; base64: string } | null = null;
+  for (const b of blocos as (BlocoImagem | null)[]) {
+    if (!b || b.type !== "image" || typeof b.data !== "string" || b.data === "") continue;
+    const mime = typeof b.mime_type === "string" ? b.mime_type : typeof b.mimeType === "string" ? b.mimeType : "image/jpeg";
+    achada = { mime, base64: b.data };
   }
-  return null;
+  return achada;
 }
 
-function pontoNoPoligono(p: Ponto, poligono: Ponto[]): boolean {
-  let dentro = false;
-  for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
-    const [xi, yi] = poligono[i];
-    const [xj, yj] = poligono[j];
-    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) dentro = !dentro;
+/**
+ * Imagem final da resposta da Interactions API: a última imagem de um passo `model_output`
+ * (passos `thought` nunca contam), ou, na falta de `steps`, de `outputs[]`.
+ */
+export function lerImagemDaInteracao(json: unknown): { mime: string; base64: string } | null {
+  if (!json || typeof json !== "object") return null;
+  const { steps, outputs } = json as { steps?: unknown; outputs?: unknown };
+  if (Array.isArray(steps)) {
+    let achada: { mime: string; base64: string } | null = null;
+    for (const passo of steps as ({ type?: string; content?: unknown } | null)[]) {
+      if (!passo || passo.type !== "model_output") continue;
+      achada = ultimaImagem(passo.content) ?? achada;
+    }
+    if (achada) return achada;
   }
-  return dentro;
+  return ultimaImagem(outputs);
+}
+
+const PROPORCOES = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"];
+
+/** Proporção suportada pelo modelo mais próxima de largura×altura (distância em log). */
+export function proporcaoMaisProxima(largura: number, altura: number): string {
+  const alvo = Math.log(largura / altura);
+  let melhor = PROPORCOES[0];
+  let menor = Infinity;
+  for (const p of PROPORCOES) {
+    const [w, h] = p.split(":").map(Number);
+    const d = Math.abs(Math.log(w / h) - alvo);
+    if (d < menor) {
+      menor = d;
+      melhor = p;
+    }
+  }
+  return melhor;
+}
+
+export const ROTULO_ABERTURA: Record<TipoAbertura, string> = {
+  porta: "porta",
+  porta_correr: "porta de correr",
+  janela: "janela",
+  porta_janela: "porta-janela",
+};
+
+const TOLERANCIA_ARESTA_M = 0.3;
+const DESLOCAMENTO_LADO_M = 0.25;
+
+function distanciaAoSegmento(p: Ponto, a: Ponto, b: Ponto): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const q = dx * dx + dy * dy;
+  const t = q === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / q));
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+}
+
+/**
+ * Aberturas do cômodo (mesmo pavimento, ponto médio a até 0,30 m de uma aresta) e para onde levam:
+ * `levaA` é o nome do cômodo vizinho do outro lado, ou `null` para o exterior.
+ */
+export function aberturasDoComodo(dados: DadosMaquete, comodo: Comodo): { tipo: TipoAbertura; levaA: string | null }[] {
+  const saida: { tipo: TipoAbertura; levaA: string | null }[] = [];
+  const n = comodo.poligono.length;
+  for (const ab of dados.aberturas) {
+    if (ab.pavimento_id !== comodo.pavimento_id) continue;
+    const meio: Ponto = [(ab.a[0] + ab.b[0]) / 2, (ab.a[1] + ab.b[1]) / 2];
+    let perto = false;
+    for (let i = 0; i < n && !perto; i++) {
+      perto = distanciaAoSegmento(meio, comodo.poligono[i], comodo.poligono[(i + 1) % n]) <= TOLERANCIA_ARESTA_M;
+    }
+    if (!perto) continue;
+    const dx = ab.b[0] - ab.a[0];
+    const dy = ab.b[1] - ab.a[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const normal: Ponto = [-dy / len, dx / len];
+    const lados: Ponto[] = [
+      [meio[0] + normal[0] * DESLOCAMENTO_LADO_M, meio[1] + normal[1] * DESLOCAMENTO_LADO_M],
+      [meio[0] - normal[0] * DESLOCAMENTO_LADO_M, meio[1] - normal[1] * DESLOCAMENTO_LADO_M],
+    ];
+    const fora = lados.find((p) => !pontoNoPoligono(p, comodo.poligono));
+    const vizinho = fora
+      ? dados.comodos.find((c) => c.id !== comodo.id && c.pavimento_id === comodo.pavimento_id && pontoNoPoligono(fora, c.poligono))
+      : undefined;
+    saida.push({ tipo: ab.tipo, levaA: vizinho?.nome ?? null });
+  }
+  return saida;
+}
+
+/** Texto com cada cômodo (tipo, piso, móveis, aberturas) para o prompt da planta humanizada. */
+export function descreverPlanta(dados: DadosMaquete): string {
+  const linhas = dados.comodos.map((c) => {
+    const piso = ROTULOS_ACABAMENTO[acabamentoDoComodo(c)].toLowerCase();
+    const moveis = [...new Set(moveisDoComodo(dados, c))].map((m) => m.replace(/_/g, " "));
+    const aberturas = aberturasDoComodo(dados, c).map(
+      (a) => `${ROTULO_ABERTURA[a.tipo]} para ${a.levaA === null ? "o exterior" : `"${a.levaA}"`}`,
+    );
+    return `- "${c.nome}" (${ROTULO_TIPO[c.tipo] ?? "ambiente"}): piso ${piso}; móveis: ${moveis.length ? moveis.join(", ") : "nenhum"}; aberturas: ${aberturas.length ? aberturas.join(", ") : "nenhuma"}`;
+  });
+  return ["Cômodos da planta (coordenadas da imagem, Y para baixo):", ...linhas].join("\n");
+}
+
+/** Instrução da planta humanizada. A imagem 1 é a planta original; a 2, a tentativa anterior (se houver). */
+export function montarPromptPlantaHumanizada(a: { descricao: string; correcao?: string; comAnterior: boolean }): string {
+  const linhas = [
+    "A imagem 1 é a planta baixa original da construtora.",
+    "Gere uma maquete 3D humanizada dessa planta, em perspectiva axonométrica vista de cima, com a câmera entre 45° e 55° de inclinação e as paredes em corte na altura de cerca de 1 m.",
+    "Seja fiel à planta: paredes, portas, janelas, móveis, pisos e área externa nos mesmos lugares e com as mesmas proporções.",
+    "Luz natural suave e fundo neutro claro.",
+    a.descricao,
+  ];
+  if (a.comAnterior) {
+    linhas.push(`A imagem 2 é a tentativa anterior: mantenha o que está certo e corrija: ${a.correcao ?? ""}`.trimEnd());
+  }
+  linhas.push("Sem textos, cotas, logotipos, selos ou pessoas.");
+  return linhas.join("\n");
 }
 
 /** Tipos dos móveis do mesmo pavimento cujo centro está dentro do polígono do cômodo. */

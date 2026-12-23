@@ -3,7 +3,8 @@ import "@/lib/validations/zod-config";
 import { exigirAdmin } from "@/lib/admin/auth";
 import { origemDeOutroSite } from "@/lib/admin/origem";
 import { configGeminiImagem } from "@/lib/maquete/config";
-import { gerarFotoComodo } from "@/lib/maquete/gemini";
+import { gerarImagemGemini } from "@/lib/maquete/gemini";
+import { normalizarJpeg } from "@/lib/maquete/imagem-ia";
 import { acabamentoDoComodo } from "@/lib/maquete/acabamentos";
 import { dadosMaqueteSchema } from "@/lib/maquete/schema";
 import { ehImagemOtimizavel } from "@/lib/imoveis/imagem-otimizada";
@@ -175,7 +176,7 @@ export async function POST(req: Request) {
     comReferencias: baixadas.length > 0,
   });
 
-  const gerada = await gerarFotoComodo([{ mime: vista.mime, dados: vista.bytes }, ...baixadas], prompt, cfg);
+  const gerada = await gerarImagemGemini([{ mime: vista.mime, dados: vista.bytes }, ...baixadas], prompt, cfg, { proporcao: "4:3" });
   if ("erro" in gerada) {
     if (gerada.erro === "SEM_IMAGEM") return erro("A IA não devolveu uma imagem. Tente gerar de novo.", 422);
     if (gerada.erro === "GEMINI_TEMPO") return erro("A geração da foto demorou demais. Tente novamente.", 504);
@@ -183,5 +184,13 @@ export async function POST(req: Request) {
     return erro("O serviço de geração de imagem falhou. Tente novamente.", 502);
   }
 
-  return Response.json({ imagem: `data:${gerada.imagem.mime};base64,${gerada.imagem.base64}` }, { headers: SEM_CACHE });
+  let final: { mime: string; base64: string };
+  try {
+    final = await normalizarJpeg(gerada.imagem.base64);
+  } catch (e) {
+    console.error("[maquete] não foi possível recomprimir a imagem da IA:", e instanceof Error ? e.message : "erro");
+    return erro("A imagem gerada não pôde ser processada. Tente gerar de novo.", 502);
+  }
+
+  return Response.json({ imagem: `data:${final.mime};base64,${final.base64}` }, { headers: SEM_CACHE });
 }
