@@ -5,7 +5,9 @@ import {
   arquivoDaDataUrl,
   cameraDaVista,
   fotoIaTravada,
+  MOTIVO_SALVAR_ANTES,
   motivoSemIa,
+  motivoSemPlantaHumanizada,
   pontoNoPoligono,
 } from "@/lib/maquete/vista";
 import type { Comodo, Ponto } from "@/lib/maquete/tipos";
@@ -89,5 +91,14 @@ describe("arquivoDaDataUrl", () => {
   it("recusa o que não é data URL de imagem", () => {
     expect(arquivoDaDataUrl("data:text/plain;base64,aGk=", "x")).toBeNull();
     expect(arquivoDaDataUrl("https://exemplo.com/a.png", "x")).toBeNull();
+  });
+});
+
+describe("motivoSemPlantaHumanizada", () => {
+  it("pede para salvar quando a geometria mudou", () => {
+    expect(motivoSemPlantaHumanizada({ dadosMudaram: true })).toBe(MOTIVO_SALVAR_ANTES);
+  });
+  it("libera quando a geometria está salva", () => {
+    expect(motivoSemPlantaHumanizada({ dadosMudaram: false })).toBeNull();
   });
 });

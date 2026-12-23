@@ -70,6 +70,11 @@ export function motivoSemIa(estado: { dadosMudaram: boolean; semWebGL: boolean }
   return null;
 }
 
+/** Por que "Gerar planta humanizada" está travado (`null` = liberado): o servidor lê `dados` do banco. */
+export function motivoSemPlantaHumanizada(estado: { dadosMudaram: boolean }): string | null {
+  return estado.dadosMudaram ? MOTIVO_SALVAR_ANTES : null;
+}
+
 /** Foto aceita pelo fluxo de IA (aviso queimado, arquivo `ia-`): a origem não pode virar "construtora". */
 export function fotoIaTravada(foto: { origem: string; url: string }): boolean {
   return foto.origem === "ia" && ehArquivoIlustrativo(foto.url);
