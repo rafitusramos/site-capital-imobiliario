@@ -376,6 +376,9 @@ export interface Database {
           modelo_ia: string | null;
           gerado_em: string | null;
           revisado_em: string | null;
+          planta_humanizada_url: string | null;
+          planta_humanizada_original: string | null;
+          planta_humanizada_em: string | null;
           publicado_em: string | null;
           updated_at: string;
         };
@@ -390,6 +393,9 @@ export interface Database {
           modelo_ia?: string | null;
           gerado_em?: string | null;
           revisado_em?: string | null;
+          planta_humanizada_url?: string | null;
+          planta_humanizada_original?: string | null;
+          planta_humanizada_em?: string | null;
           publicado_em?: string | null;
           updated_at?: string;
         };

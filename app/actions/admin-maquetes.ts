@@ -9,6 +9,8 @@ import {
   gravarFotosMaquete,
   type FotoMaqueteInput,
 } from "@/lib/maquete/fotos";
+import { ehImagemOtimizavel } from "@/lib/imoveis/imagem-otimizada";
+import { ehArquivoIlustrativo } from "@/lib/imoveis/ilustrativa";
 import type { AcaoResultado } from "@/app/actions/admin-imoveis";
 
 const ERRO_ID_INVALIDO = "Maquete inválida.";
@@ -132,4 +134,37 @@ export async function excluirMaquete(maqueteId: string): Promise<AcaoResultado> 
 
   revalidarMaquete(maqueteId, slugDoRetorno(data[0]));
   return { sucesso: true };
+}
+
+const ERRO_PLANTA_INVALIDA = "Imagem da planta humanizada inválida.";
+const NOME_ORIGINAL = /^ia-([0-9a-f-]{36})\.(jpg|png|webp|gif)$/;
+
+/** Grava a planta humanizada aceita (URL publicada + original sem selo + data). Não revalida: não vai ao ar. */
+export async function definirPlantaHumanizada(maqueteId: string, url: string, original: string): Promise<AcaoResultado> {
+  const { supabase, falha } = await comAdmin(maqueteId);
+  if (falha) return falha;
+
+  // `url` tem de ser do bucket público e do tipo IA (`ia-<uuid>.webp`); `original` casa o mesmo UUID no bucket privado.
+  const nomeUrl = typeof url === "string" ? (url.split(/[?#]/)[0] ?? "").split("/").pop() ?? "" : "";
+  const uuidUrl = /^ia-([0-9a-f-]{36})\.webp$/.exec(nomeUrl)?.[1];
+  const uuidOriginal = typeof original === "string" ? NOME_ORIGINAL.exec(original)?.[1] : undefined;
+  if (!ehImagemOtimizavel(url) || !ehArquivoIlustrativo(url) || !uuidUrl || !uuidOriginal || uuidUrl !== uuidOriginal) {
+    return { sucesso: false, erro: ERRO_PLANTA_INVALIDA };
+  }
+
+  const { data, error } = await supabase
+    .from("imovel_maquetes")
+    .update({
+      planta_humanizada_url: url,
+      planta_humanizada_original: original,
+      planta_humanizada_em: new Date().toISOString(),
+    })
+    .eq("id", maqueteId)
+    .select("id");
+  if (error) {
+    console.error("[definirPlantaHumanizada]", error);
+    return { sucesso: false, erro: "Não foi possível guardar a planta humanizada." };
+  }
+  if (!data || data.length === 0) return { sucesso: false, erro: ERRO_MAQUETE_NAO_ENCONTRADA };
+  return { sucesso: true, id: maqueteId };
 }

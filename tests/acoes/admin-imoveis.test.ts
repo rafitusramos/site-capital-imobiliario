@@ -398,6 +398,7 @@ describe("uploadImagemImovel", () => {
     expect(resultado).toEqual({
       sucesso: true,
       url: "https://cdn.example.com/imovel-images/xyz.webp",
+      original: expect.stringMatching(/^[0-9a-f-]{36}\.(jpg|png|webp|gif)$/),
     });
 
     // Sobe nos dois buckets: original sem marca no privado, marcado no público.
@@ -429,6 +430,8 @@ describe("uploadImagemImovel", () => {
     for (const u of uploads) {
       expect(String(u.args[0])).toMatch(/^ia-[0-9a-f-]+\.(webp|jpg)$/);
     }
+    expect(resultado.original).toBe(String(uploads.find((u) => u.bucket === "imovel-images-originais")?.args[0]));
+    expect(resultado.original).toMatch(/^ia-[0-9a-f-]{36}\.jpg$/);
   });
 
   test("sem o campo ilustrativa os caminhos não levam prefixo", async () => {

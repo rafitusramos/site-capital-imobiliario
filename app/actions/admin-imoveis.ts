@@ -51,7 +51,7 @@ async function enviarImagem(
   supabase: SupabaseServerClient,
   arquivo: File,
   opcoes?: { ilustrativa?: boolean },
-): Promise<{ url?: string; erro?: string }> {
+): Promise<{ url?: string; original?: string; erro?: string }> {
   if (!TIPOS_IMAGEM_PERMITIDOS.has(arquivo.type)) {
     return { erro: "Formato não suportado. Use JPEG, PNG, WEBP ou GIF." };
   }
@@ -65,12 +65,13 @@ async function enviarImagem(
   const prefixo = opcoes?.ilustrativa ? PREFIXO_ILUSTRATIVA : "";
   const uuid = `${prefixo}${randomUUID()}`;
   const buffer = Buffer.from(await arquivo.arrayBuffer());
+  const caminhoOriginal = `${uuid}.${extensao}`;
 
   // Original sem marca primeiro, no bucket privado: é a única rota de volta
   // para refazer o selo depois. Falhou aqui, aborta antes de sequer marcar.
   const { error: erroOriginal } = await supabase.storage
     .from(BUCKET_IMAGENS_ORIGINAIS)
-    .upload(`${uuid}.${extensao}`, buffer, { contentType: arquivo.type, upsert: false });
+    .upload(caminhoOriginal, buffer, { contentType: arquivo.type, upsert: false });
   if (erroOriginal) {
     console.error("[enviarImagem] falha ao subir o original:", erroOriginal);
     return { erro: "Não foi possível enviar a imagem." };
@@ -105,7 +106,7 @@ async function enviarImagem(
   }
 
   const { data } = supabase.storage.from(BUCKET_IMAGENS).getPublicUrl(caminho);
-  return { url: data.publicUrl };
+  return { url: data.publicUrl, original: caminhoOriginal };
 }
 
 function revalidarImoveis(slug: string) {
@@ -254,7 +255,7 @@ export async function excluirImovel(id: string, slug: string): Promise<AcaoResul
   return { sucesso: true };
 }
 
-export async function uploadImagemImovel(formData: FormData): Promise<AcaoResultado & { url?: string }> {
+export async function uploadImagemImovel(formData: FormData): Promise<AcaoResultado & { url?: string; original?: string }> {
   const { supabase, user, erro: erroAcesso } = await exigirAdmin();
   if (erroAcesso || !user) return { sucesso: false, erro: erroAcesso };
 
@@ -267,7 +268,7 @@ export async function uploadImagemImovel(formData: FormData): Promise<AcaoResult
     ilustrativa: formData.get("ilustrativa") === "1",
   });
   if (resultado.erro) return { sucesso: false, erro: resultado.erro };
-  return { sucesso: true, url: resultado.url };
+  return { sucesso: true, url: resultado.url, original: resultado.original };
 }
 
 /**

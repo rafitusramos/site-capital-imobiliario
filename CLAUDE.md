@@ -46,7 +46,7 @@ O Supabase falso dos testes (`tests/apoio/supabase-falso.ts`) é **estrito**: ca
 consome uma resposta programada e **chamada sem resposta falha** (inclusive se a action
 engolir o erro: `tests/apoio/preparar-falso.ts` reprova o teste no `afterEach`). Resposta que
 deve valer para várias chamadas é `programarPadrao`/`programarRpcPadrao`, explícita. Ele aceita
-`upsert`, `order` e `limit`: não contorne o fake no código de produção. Migrations em `supabase/migrations/`; a última é a **044**.
+`upsert`, `order` e `limit`: não contorne o fake no código de produção. Migrations em `supabase/migrations/`; a última é a **045**.
 
 **Migrations são aplicadas pelo workflow `.github/workflows/migrations-supabase.yml`**:
 o merge em `Preview` roda `supabase db push` no job `aplicar` (environment
@@ -433,6 +433,7 @@ Visualizador 3D de planta por tipologia na página do lançamento, com editor 2D
   com `to authenticated`. pgTAP em `supabase/tests/10_maquetes.sql`.
 - **`dados` em metros**, origem no canto superior esquerdo da planta, Y para baixo. Contrato em
   `lib/maquete/tipos.ts`; mudou o formato, mude lá e no schema zod.
+- **Migration 045**: três colunas em `imovel_maquetes` (`planta_humanizada_url`, `planta_humanizada_original`, `planta_humanizada_em`), sem policy nova (herda a RLS da 044). Pelo PostgREST o `anon` lê essas colunas de maquete publicada (aceito: a imagem já é pública). A rota `POST /api/admin/maquete/planta-humanizada/` só gera e devolve data URL; quem grava é `definirPlantaHumanizada` (valida `ia-<uuid>` igual em `url` e `original`).
 - **Calibração** (`lib/maquete/calibrar.ts`): escala pela área da tipologia com
   `FATOR_PAREDES = 0.90` (área útil ≈ 90% da bruta); cômodos `externo` e `garagem` ficam
   **fora** da soma (`TIPOS_FORA_DA_CALIBRACAO`).
