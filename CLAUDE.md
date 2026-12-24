@@ -37,7 +37,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 `content/blog/` são referência histórica do texto migrado, não fonte de
 renderização.
 
-Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2503 passando + 1 *expected fail*, que é intencional
+Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2572 passando + 1 *expected fail*, que é intencional
 e deve continuar existindo. Cobertura: `npm run test:cobertura` (v8, só `lib/` e
 `app/actions/`); o CI roda este comando e **falha abaixo do piso** de `vitest.config.ts`
 (linha de base de 2026-12-21: 78,60% instruções, 75,95% ramos, 81,80% funções, 80,97% linhas;
@@ -460,12 +460,20 @@ Visualizador 3D de planta por tipologia na página do lançamento, com editor 2D
   prefixo da geração (`c<base36>-N`) para nunca reaproveitar id antigo. **As fotos não se perdem**:
   `lib/maquete/religar.ts` religa cada foto ao cômodo novo de mesmo tipo e nome (ou de maior
   sobreposição); o que não casar vai para a bandeja "fotos sem cômodo" do editor.
-- **Fase 2: foto do cômodo por IA.** "Gerar imagem por IA" no painel do cômodo captura a vista 3D
-  (`lib/maquete/vista.ts` + `components/maquete/CapturaDaVista.tsx`, montada só com a prop `capturaRef`, que o
-  visualizador público não passa) e chama `POST /api/admin/maquete/foto-ia/` (modelo em `GEMINI_MODELO_IMAGEM`,
-  opcional; a rota **não grava nada**). Só **Aceitar** no diálogo grava: upload com `ilustrativa=1`, que queima o
-  aviso "Imagem ilustrativa" e nomeia o arquivo `ia-<uuid>` (`ehArquivoIlustrativo`); a foto entra com
-  `origem: 'ia'` e o select de origem fica travado. Geometria não salva bloqueia a geração; fotos pendentes, não.
+- **Fase 2: foto do cômodo por IA, a partir da planta humanizada.** Primeiro se gera e **aceita** a planta
+  humanizada da tipologia (`POST /api/admin/maquete/planta-humanizada/`; migration 045). Só então "Gerar imagem
+  por IA" libera (`motivoSemIa`: sem planta aceita → "Gere e aceite a planta humanizada primeiro."; geometria
+  não salva também bloqueia; fotos pendentes, não). A foto sai do **Nano Banana 3 pela Interactions API**
+  (`lib/maquete/gemini.ts`; modelo `gemini-nano-banana-3`, `GEMINI_MODELO_IMAGEM` opcional troca) com a planta
+  com a seta do ponto de vista, a planta humanizada e as fotos de referência. As rotas `planta-humanizada` e
+  `foto-ia` (`maxDuration = 300`) **não gravam nada**: só **Aceitar** no diálogo grava (upload com
+  `ilustrativa=1`, que queima o aviso "Imagem ilustrativa" e nomeia o arquivo `ia-<uuid>`, `ehArquivoIlustrativo`);
+  a foto entra com `origem: 'ia'` e o select de origem fica travado. **Ponto de vista** (`lib/maquete/ponto-de-vista.ts`,
+  puro): `{ camera, alvo }` em metros da planta, **transitório** (fica no estado do editor, não vai em `dados`, não
+  suja a maquete). Escolhe-se no botão "Escolher ponto de vista" **clicando e arrastando na planta 2D** (clique =
+  câmera dentro do cômodo; arrasto = para onde olha; setas movem 0,1 m, Shift+setas giram 10°, Esc sai); sem escolha
+  vale `pontoDeVistaPadrao` (`vista.ts`). O editor valida com `validarPontoDeVista` antes de chamar a rota, que
+  recebe `{ maqueteId, comodoId, camera, alvo }`. A captura da vista 3D (`CapturaDaVista`, `capturaRef`) não existe mais.
 - **Visual do visualizador**: parede em corte conforme o ângulo da câmera (`lib/maquete/corte.ts`, 1,0 m,
   com histerese de 0,15 m para não piscar); pisos por acabamento gerados em canvas em tempo de execução
   (sem arquivo em `public/`); móveis montados em peças (`lib/maquete/pecas-moveis.ts`, puro). Trocar por

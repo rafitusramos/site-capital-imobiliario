@@ -53,13 +53,16 @@ interface PainelComodoProps {
   onMoverFoto: (chave: string, delta: -1 | 1) => void;
   onRemoverFoto: (chave: string) => void;
   onOrigem: (chave: string, origem: FotoLocal["origem"]) => void;
-  /** Captura a vista 3D do cômodo e pede a imagem à IA (prévia no `DialogoFotoIa`). */
+  /** Pede a imagem à IA a partir do ponto de vista do cômodo (prévia no `DialogoFotoIa`). */
   onGerarIa: () => void;
   gerandoIa: boolean;
   /** Não nulo = botão travado, com o motivo logo abaixo. */
   motivoSemIa: string | null;
   /** O diálogo de prévia devolve o foco a este botão. */
   botaoIaRef?: Ref<HTMLButtonElement>;
+  /** Modo "Escolher ponto de vista" da planta 2D (a câmera da foto por IA). */
+  modoPontoDeVista: boolean;
+  onAlternarPontoDeVista: () => void;
 }
 
 const TITULO_ORIGEM_TRAVADA = "Imagem gerada por IA, com o aviso “Imagem ilustrativa” na própria foto: a origem não pode mudar.";
@@ -84,6 +87,8 @@ export function PainelComodo({
   gerandoIa,
   motivoSemIa,
   botaoIaRef,
+  modoPontoDeVista,
+  onAlternarPontoDeVista,
 }: PainelComodoProps) {
   const idMotivoIa = useId();
   const [escolhendo, setEscolhendo] = useState(false);
@@ -249,7 +254,18 @@ export function PainelComodo({
           >
             {gerandoIa ? "Gerando imagem… (até 1 minuto)" : "Gerar imagem por IA"}
           </button>
+          <button
+            type="button"
+            aria-pressed={modoPontoDeVista}
+            onClick={onAlternarPontoDeVista}
+            className={`${BOTAO_PEQUENO} ${modoPontoDeVista ? "border-[var(--ouro)] bg-[var(--marfim)]" : ""}`}
+          >
+            Escolher ponto de vista
+          </button>
         </div>
+        {modoPontoDeVista ? (
+          <p className="mt-1 text-xs text-neutral-700">Clique onde fica a câmera e arraste para onde ela olha.</p>
+        ) : null}
         {motivoSemIa ? (
           <p id={idMotivoIa} className="mt-1 text-xs text-[var(--bronze)]">
             {motivoSemIa}

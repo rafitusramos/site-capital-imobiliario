@@ -8,6 +8,7 @@
  */
 import { ehArquivoIlustrativo } from "@/lib/imoveis/ilustrativa";
 import { centroDoComodo } from "./geometria";
+import type { PontoDeVista } from "./ponto-de-vista";
 import type { Comodo, Ponto } from "./tipos";
 
 /** Altura dos olhos de quem está de pé no cômodo. */
@@ -57,15 +58,22 @@ export function cameraDaVista(comodo: Comodo): { posicao: Vetor3; alvo: Vetor3 }
 }
 
 export const MOTIVO_SALVAR_ANTES = "Salve a maquete antes de gerar.";
-export const MOTIVO_SEM_3D = "O 3D não abriu neste navegador; sem ele não há vista para gerar a imagem.";
+export const MOTIVO_SEM_PLANTA_HUMANIZADA = "Gere e aceite a planta humanizada primeiro.";
+
+/** Ponto de vista inicial do cômodo (planta, metros): a mesma câmera da `cameraDaVista`, sem as alturas. */
+export function pontoDeVistaPadrao(comodo: Comodo): PontoDeVista {
+  const { posicao, alvo } = cameraDaVista(comodo);
+  return { camera: [posicao[0], posicao[2]], alvo: [alvo[0], alvo[2]] };
+}
 
 /**
- * Por que o botão "Gerar imagem por IA" está travado (`null` = liberado). Só a geometria não
- * salva bloqueia: o servidor monta o prompt a partir de `dados` do banco, que tem de bater com a
- * vista. Fotos pendentes não bloqueiam (dá para aceitar várias e salvar uma vez).
+ * Por que o botão "Gerar imagem por IA" está travado (`null` = liberado). Sem planta humanizada
+ * aceita não há referência para a foto; a geometria não salva também bloqueia: o servidor monta o
+ * prompt a partir de `dados` do banco, que tem de bater com o que se vê. Fotos pendentes não
+ * bloqueiam (dá para aceitar várias e salvar uma vez).
  */
-export function motivoSemIa(estado: { dadosMudaram: boolean; semWebGL: boolean }): string | null {
-  if (estado.semWebGL) return MOTIVO_SEM_3D;
+export function motivoSemIa(estado: { dadosMudaram: boolean; temPlantaHumanizada: boolean }): string | null {
+  if (!estado.temPlantaHumanizada) return MOTIVO_SEM_PLANTA_HUMANIZADA;
   if (estado.dadosMudaram) return MOTIVO_SALVAR_ANTES;
   return null;
 }

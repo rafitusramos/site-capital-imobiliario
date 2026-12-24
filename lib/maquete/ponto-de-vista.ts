@@ -49,6 +49,38 @@ export function conePontoDeVista(v: PontoDeVista, alcance: number, aberturaGraus
   return [[v.camera[0], v.camera[1]], borda(base - meia), borda(base + meia)];
 }
 
+/** Passo do teclado ao mover a câmera (m) e ao girar o alvo (graus). */
+export const PASSO_CAMERA_M = 0.1;
+export const PASSO_GIRO_GRAUS = 10;
+/** Distância câmera→alvo usada quando os dois coincidem e é preciso girar. */
+const DISTANCIA_PADRAO_M = 1;
+
+/** Move a câmera `dx, dy` (m) mantendo o alvo; recusa (devolve o mesmo ponto) sair do cômodo. */
+export function moverCamera(v: PontoDeVista, dx: number, dy: number, comodo: Comodo): PontoDeVista {
+  const nova: Ponto = [v.camera[0] + dx, v.camera[1] + dy];
+  return pontoNoPoligono(nova, comodo.poligono) ? { camera: nova, alvo: v.alvo } : v;
+}
+
+/** Gira o alvo em torno da câmera (graus; positivo = sentido horário na planta, Y para baixo). */
+export function girarAlvo(v: PontoDeVista, graus: number): PontoDeVista {
+  let dx = v.alvo[0] - v.camera[0];
+  let dy = v.alvo[1] - v.camera[1];
+  if (Math.hypot(dx, dy) < 1e-9) {
+    dx = DISTANCIA_PADRAO_M;
+    dy = 0;
+  }
+  const rad = (graus * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return { camera: v.camera, alvo: [v.camera[0] + dx * cos - dy * sin, v.camera[1] + dx * sin + dy * cos] };
+}
+
+/** Maior lado da caixa do cômodo: alcance do cone desenhado. */
+export function alcanceDoCone(comodo: Comodo): number {
+  const { x0, x1, y0, y1 } = caixa(comodo.poligono);
+  return Math.max(x1 - x0, y1 - y0);
+}
+
 function caixa(poligono: Ponto[]) {
   const xs = poligono.map((p) => p[0]);
   const ys = poligono.map((p) => p[1]);

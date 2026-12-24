@@ -104,8 +104,6 @@ export function Paredes({ blocos, opacidade, alvo, peDireito }: Props) {
           receiveShadow
           raycast={() => null}
           material={materiais}
-          // Marca inerte: a captura do editor (`CapturaDaVista`) restaura a parede inteira por ela.
-          userData={{ blocoParede: b }}
         >
           <boxGeometry args={[1, 1, 1]} />
         </mesh>

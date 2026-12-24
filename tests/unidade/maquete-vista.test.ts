@@ -6,8 +6,10 @@ import {
   cameraDaVista,
   fotoIaTravada,
   MOTIVO_SALVAR_ANTES,
+  MOTIVO_SEM_PLANTA_HUMANIZADA,
   motivoSemIa,
   motivoSemPlantaHumanizada,
+  pontoDeVistaPadrao,
   pontoNoPoligono,
 } from "@/lib/maquete/vista";
 import type { Comodo, Ponto } from "@/lib/maquete/tipos";
@@ -63,12 +65,29 @@ describe("cameraDaVista", () => {
 });
 
 describe("motivoSemIa", () => {
-  it("geometria não salva bloqueia; fotos pendentes não", () => {
-    expect(motivoSemIa({ dadosMudaram: true, semWebGL: false })).toBe("Salve a maquete antes de gerar.");
-    expect(motivoSemIa({ dadosMudaram: false, semWebGL: false })).toBeNull();
+  it("com planta humanizada: geometria não salva bloqueia, salva libera", () => {
+    expect(motivoSemIa({ dadosMudaram: true, temPlantaHumanizada: true })).toBe(MOTIVO_SALVAR_ANTES);
+    expect(motivoSemIa({ dadosMudaram: false, temPlantaHumanizada: true })).toBeNull();
   });
-  it("sem 3D não há vista para capturar", () => {
-    expect(motivoSemIa({ dadosMudaram: false, semWebGL: true })).toMatch(/3D/);
+  it("sem planta humanizada: o motivo da planta vence, com geometria suja ou não", () => {
+    expect(motivoSemIa({ dadosMudaram: false, temPlantaHumanizada: false })).toBe(MOTIVO_SEM_PLANTA_HUMANIZADA);
+    expect(motivoSemIa({ dadosMudaram: true, temPlantaHumanizada: false })).toBe(MOTIVO_SEM_PLANTA_HUMANIZADA);
+    expect(MOTIVO_SEM_PLANTA_HUMANIZADA).toBe("Gere e aceite a planta humanizada primeiro.");
+  });
+});
+
+describe("pontoDeVistaPadrao", () => {
+  it("retângulo: câmera dentro do polígono e alvo no centro, em metros da planta", () => {
+    const ret: Ponto[] = [[0, 0], [4, 0], [4, 2], [0, 2]];
+    const v = pontoDeVistaPadrao(comodo(ret));
+    expect(pontoNoPoligono(v.camera, ret)).toBe(true);
+    expect(v.alvo[0]).toBeCloseTo(2);
+    expect(v.alvo[1]).toBeCloseTo(1);
+  });
+  it("sai da cameraDaVista (x, z)", () => {
+    const c = comodo([[0, 0], [4, 0], [4, 4], [0, 4]]);
+    const { posicao, alvo } = cameraDaVista(c);
+    expect(pontoDeVistaPadrao(c)).toEqual({ camera: [posicao[0], posicao[2]], alvo: [alvo[0], alvo[2]] });
   });
 });
 

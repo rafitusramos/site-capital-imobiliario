@@ -13,13 +13,14 @@ import {
   salvarMaquete,
 } from "@/app/actions/admin-maquetes";
 import { uploadImagemImovel } from "@/app/actions/admin-imoveis";
-import type { FuncaoCaptura } from "@/components/maquete/CapturaDaVista";
 import { prepararImagem } from "@/lib/imoveis/redimensionar";
 import {
   arquivoDaDataUrl,
   motivoSemIa as calcularMotivoSemIa,
   motivoSemPlantaHumanizada,
+  pontoDeVistaPadrao,
 } from "@/lib/maquete/vista";
+import { validarPontoDeVista, type PontoDeVista } from "@/lib/maquete/ponto-de-vista";
 import { ConfirmarAcao } from "@/components/admin/ConfirmarAcao";
 import { useGuardaAlteracoes } from "@/components/admin/useGuardaAlteracoes";
 import { useToast } from "@/lib/admin/toast";
@@ -218,7 +219,9 @@ function EditorComMaquete({
   const [ocupado, setOcupado] = useState<"salvar" | "publicar" | "excluir" | null>(null);
   const [confirmando, setConfirmando] = useState<"gerar" | "excluir" | null>(null);
   const [semWebGL, setSemWebGL] = useState(false);
-  const capturaRef = useRef<FuncaoCaptura | null>(null);
+  // Ponto de vista da foto por IA: transitório (não vai para `dados`, não suja a maquete).
+  const [pontosDeVista, setPontosDeVista] = useState<Record<string, PontoDeVista>>({});
+  const [modoPontoDeVista, setModoPontoDeVista] = useState(false);
   const botaoIaRef = useRef<HTMLButtonElement>(null);
   const pedidoIa = useRef<AbortController | null>(null);
   const [fotoIa, setFotoIa] = useState<{ comodoId: string; imagem: string } | null>(null);
@@ -243,7 +246,7 @@ function EditorComMaquete({
   const fotosMudaram = chaveFotos !== baseFotos;
   const sujo = dadosMudaram || fotosMudaram;
   // Só a geometria bloqueia a IA: o servidor monta o pedido a partir de `dados` do banco.
-  const motivoSemIa = calcularMotivoSemIa({ dadosMudaram, semWebGL });
+  const motivoSemIa = calcularMotivoSemIa({ dadosMudaram, temPlantaHumanizada: plantaHumanizada !== null });
   const motivoSemPlanta = motivoSemPlantaHumanizada({ dadosMudaram });
   const { saidaPendente, confirmarSaida, cancelarSaida } = useGuardaAlteracoes(sujo);
 
@@ -255,6 +258,7 @@ function EditorComMaquete({
 
   // Cômodo e item (parede/abertura/móvel) são seleções exclusivas.
   function setSelecionadoId(id: string | null) {
+    if (id !== selecionadoId) setModoPontoDeVista(false);
     setSelecionadoIdBruto(id);
     if (id) setItemSel(null);
   }
@@ -313,11 +317,14 @@ function EditorComMaquete({
     }
   }
 
-  /** Captura a vista 3D do cômodo, pede a imagem à rota e abre (ou atualiza) a prévia. */
+  /** Pede a imagem à rota com o ponto de vista do cômodo (escolhido ou padrão) e abre (ou atualiza) a prévia. */
   async function gerarFotoIa(comodoId: string) {
-    const capturar = capturaRef.current;
-    if (!capturar) {
-      mostrarToast("erro", "A pré-visualização 3D ainda está carregando. Tente de novo em instantes.");
+    const comodo = dados.comodos.find((c) => c.id === comodoId);
+    if (!comodo) return;
+    const ponto = pontosDeVista[comodoId] ?? pontoDeVistaPadrao(comodo);
+    const invalido = validarPontoDeVista(dados, comodo, ponto);
+    if (invalido) {
+      mostrarToast("erro", invalido);
       return;
     }
     pedidoIa.current?.abort();
@@ -325,15 +332,10 @@ function EditorComMaquete({
     pedidoIa.current = controle;
     setGerandoIa(true);
     try {
-      const vista = await capturar(comodoId);
-      if (!vista) {
-        mostrarToast("erro", "Não foi possível capturar a vista 3D do cômodo.");
-        return;
-      }
       const resposta = await fetch("/api/admin/maquete/foto-ia/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ maqueteId: maquete.id, comodoId, vista }),
+        body: JSON.stringify({ maqueteId: maquete.id, comodoId, camera: ponto.camera, alvo: ponto.alvo }),
         signal: controle.signal,
       });
       const corpo = (await resposta.json().catch(() => ({}))) as { imagem?: string; erro?: string };
@@ -691,6 +693,10 @@ function EditorComMaquete({
             itemSelecionado={itemSel}
             onSelecionarItem={setItemSel}
             onMudar={setDados}
+            pontoDeVista={selecionado ? (pontosDeVista[selecionado.id] ?? pontoDeVistaPadrao(selecionado)) : null}
+            modoPontoDeVista={modoPontoDeVista && selecionado !== null}
+            onPontoDeVista={(v) => selecionado && setPontosDeVista((atual) => ({ ...atual, [selecionado.id]: v }))}
+            onSairPontoDeVista={() => setModoPontoDeVista(false)}
           />
           <p className="text-xs text-neutral-600">
             Clique num cômodo, parede, abertura ou móvel para editar. Arraste os pontos (ou use as setas: 0,05 m; com Shift,
@@ -775,7 +781,6 @@ function EditorComMaquete({
               destacadoId={selecionadoId}
               onSelecionar={setSelecionadoId}
               onSemWebGL={() => setSemWebGL(true)}
-              capturaRef={capturaRef}
             />
           )}
         </div>
@@ -845,6 +850,8 @@ function EditorComMaquete({
             gerandoIa={gerandoIa}
             motivoSemIa={motivoSemIa}
             botaoIaRef={botaoIaRef}
+            modoPontoDeVista={modoPontoDeVista}
+            onAlternarPontoDeVista={() => setModoPontoDeVista((m) => !m)}
           />
         ) : (
           <p className="rounded-md border border-dashed border-neutral-300 p-4 text-sm text-neutral-600">
