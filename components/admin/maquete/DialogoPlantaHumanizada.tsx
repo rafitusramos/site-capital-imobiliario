@@ -164,8 +164,12 @@ export function DialogoPlantaHumanizada({
             rows={3}
             disabled={ocupado}
             onChange={(e) => setCorrecao(e.target.value)}
+            aria-describedby="planta-humanizada-correcao-dica"
             className="mt-1 w-full rounded-md border border-neutral-300 p-2 text-sm disabled:opacity-60"
           />
+          <p id="planta-humanizada-correcao-dica" className="mt-1 text-xs text-neutral-700">
+            Vazio = gerar do zero, sem usar a prévia atual.
+          </p>
         </div>
 
         <p role="status" className="sr-only">

@@ -3,6 +3,16 @@ import sharp from "sharp";
 import { desenharPontoDeVista, normalizarJpeg } from "@/lib/maquete/imagem-ia";
 
 describe("desenharPontoDeVista", () => {
+  test("planta de 4000 px sai com no máximo 2048 px no lado maior, mesma proporção", async () => {
+    const original = await sharp({ create: { width: 4000, height: 2000, channels: 3, background: "#ffffff" } }).png().toBuffer();
+    const r = await desenharPontoDeVista(new Uint8Array(original), { camera: [1000, 1000], alvo: [3000, 1000] });
+    const meta = await sharp(Buffer.from(r)).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["png", 2048, 1024]);
+    // a câmera (1000,1000) vira (512,512) na escala reduzida e fica marcada
+    const px = (await sharp(Buffer.from(r)).extract({ left: 512, top: 512, width: 1, height: 1 }).raw().toBuffer()).toString("hex");
+    expect(px).not.toBe("ffffff");
+  });
+
   test("devolve PNG do mesmo tamanho com a câmera marcada", async () => {
     const original = await sharp({ create: { width: 400, height: 300, channels: 3, background: "#ffffff" } }).png().toBuffer();
     const r = await desenharPontoDeVista(new Uint8Array(original), { camera: [100, 150], alvo: [300, 150] });

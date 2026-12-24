@@ -67,6 +67,29 @@ export async function reconhecerPlanta(
   }
 }
 
+const LIMITE_DETALHE = 300;
+
+/**
+ * Motivo do erro devolvido pela API (`error.message` e `error.status`), truncado. Só o corpo da
+ * resposta: nunca a chave, os cabeçalhos nem o corpo da requisição.
+ */
+async function detalheDoErro(res: Response): Promise<string> {
+  try {
+    const texto = await res.text();
+    let detalhe = texto;
+    try {
+      const e = (JSON.parse(texto) as { error?: { message?: unknown; status?: unknown } }).error;
+      const partes = [e?.status, e?.message].filter((x): x is string => typeof x === "string" && x !== "");
+      if (partes.length) detalhe = partes.join(": ");
+    } catch {
+      // corpo que não é JSON: usa o texto cru
+    }
+    return detalhe.slice(0, LIMITE_DETALHE);
+  } catch {
+    return "";
+  }
+}
+
 type ResultadoImagem = { imagem: { mime: string; base64: string } } | { erro: "GEMINI_FALHOU" | "GEMINI_TEMPO" | "SEM_IMAGEM" };
 
 const URL_INTERACOES = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -110,7 +133,7 @@ export async function gerarImagemGemini(
   }
 
   if (!res.ok) {
-    console.error("[maquete] Gemini (imagem) respondeu com status", res.status);
+    console.error("[maquete] Gemini (imagem) respondeu com status", res.status, await detalheDoErro(res));
     return { erro: "GEMINI_FALHOU" };
   }
 
@@ -118,7 +141,12 @@ export async function gerarImagemGemini(
   try {
     json = await res.json();
   } catch (e) {
-    console.error("[maquete] resposta do Gemini (imagem) ilegível:", e instanceof Error ? e.name : "erro");
+    const nome = e instanceof Error ? e.name : "";
+    if (nome === "AbortError" || nome === "TimeoutError") {
+      console.error("[maquete] Gemini (imagem) excedeu o tempo ao ler a resposta.");
+      return { erro: "GEMINI_TEMPO" };
+    }
+    console.error("[maquete] resposta do Gemini (imagem) ilegível:", nome || "erro");
     return { erro: "GEMINI_FALHOU" };
   }
   const imagem = lerImagemDaInteracao(json);

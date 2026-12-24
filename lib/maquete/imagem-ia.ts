@@ -17,7 +17,7 @@ export async function normalizarJpeg(base64: string): Promise<{ mime: "image/jpe
 const COR_SETA = "#ff1f8f";
 
 /**
- * Desenha o ponto de vista na planta (PNG do mesmo tamanho): círculo na câmera e seta até o alvo,
+ * Desenha o ponto de vista na planta (PNG (lado maior ≤ 2048 px)): círculo na câmera e seta até o alvo,
  * em rosa com contorno branco. Coordenadas em pixels da planta. Sem texto no SVG (sem dependência
  * de fonte no servidor).
  */
@@ -25,15 +25,20 @@ export async function desenharPontoDeVista(
   planta: Uint8Array,
   v: { camera: [number, number]; alvo: [number, number] },
 ): Promise<Uint8Array> {
-  const base = sharp(Buffer.from(planta));
-  const meta = await base.metadata();
-  const largura = meta.width ?? 0;
-  const altura = meta.height ?? 0;
-  if (!largura || !altura) throw new Error("planta sem dimensões");
+  const meta = await sharp(Buffer.from(planta)).metadata();
+  const larguraOriginal = meta.width ?? 0;
+  const alturaOriginal = meta.height ?? 0;
+  if (!larguraOriginal || !alturaOriginal) throw new Error("planta sem dimensões");
+
+  // Lado maior ≤ 2048 px (sem ampliar): a marcação acompanha a mesma escala.
+  const fator = Math.min(1, LADO_MAXIMO_PX / Math.max(larguraOriginal, alturaOriginal));
+  const largura = Math.max(1, Math.round(larguraOriginal * fator));
+  const altura = Math.max(1, Math.round(alturaOriginal * fator));
+  const base = fator < 1 ? sharp(Buffer.from(planta)).resize(largura, altura, { fit: "fill" }) : sharp(Buffer.from(planta));
 
   const raio = Math.max(largura, altura) * 0.012;
-  const [cx, cy] = v.camera;
-  const [ax, ay] = v.alvo;
+  const [cx, cy] = [v.camera[0] * fator, v.camera[1] * fator];
+  const [ax, ay] = [v.alvo[0] * fator, v.alvo[1] * fator];
   const ang = Math.atan2(ay - cy, ax - cx);
   const ponta = raio * 2.6;
   const abre = Math.PI / 7;

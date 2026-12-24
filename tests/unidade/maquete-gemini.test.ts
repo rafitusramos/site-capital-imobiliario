@@ -202,4 +202,38 @@ describe("gerarImagemGemini", () => {
     expect(await gerarImagemGemini(entradas, "p", cfgImg, { proporcao: "4:3" })).toEqual({ erro: "GEMINI_FALHOU" });
     expect(JSON.stringify(log.mock.calls)).not.toContain(CHAVE);
   });
+  test("status 400 loga error.message e error.status (truncados), nunca a chave", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const longa = "m".repeat(1000);
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ error: { message: longa, status: "INVALID_ARGUMENT" } }), { status: 400 }),
+    );
+    expect(await gerarImagemGemini(entradas, "p", cfgImg, { proporcao: "4:3" })).toEqual({ erro: "GEMINI_FALHOU" });
+    const texto = JSON.stringify(log.mock.calls);
+    expect(texto).toContain("400");
+    expect(texto).toContain("INVALID_ARGUMENT");
+    expect(texto).toContain("mmmm");
+    expect(texto).not.toContain("m".repeat(400));
+    expect(texto).not.toContain(CHAVE);
+  });
+
+  test("corpo de erro ilegível ou que não é JSON não derruba e não vaza a chave", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(fetch).mockResolvedValue(new Response("bad gateway", { status: 502 }));
+    expect(await gerarImagemGemini(entradas, "p", cfgImg, { proporcao: "4:3" })).toEqual({ erro: "GEMINI_FALHOU" });
+    expect(JSON.stringify(log.mock.calls)).toContain("bad gateway");
+    expect(JSON.stringify(log.mock.calls)).not.toContain(CHAVE);
+  });
+
+  test("timeout ao ler o corpo da resposta → GEMINI_TEMPO", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = new Response("{}");
+    vi.spyOn(res, "json").mockRejectedValue(new DOMException("t", "TimeoutError"));
+    vi.mocked(fetch).mockResolvedValue(res);
+    expect(await gerarImagemGemini(entradas, "p", cfgImg, { proporcao: "4:3" })).toEqual({ erro: "GEMINI_TEMPO" });
+    const res2 = new Response("{}");
+    vi.spyOn(res2, "json").mockRejectedValue(new DOMException("a", "AbortError"));
+    vi.mocked(fetch).mockResolvedValue(res2);
+    expect(await gerarImagemGemini(entradas, "p", cfgImg, { proporcao: "4:3" })).toEqual({ erro: "GEMINI_TEMPO" });
+  });
 });

@@ -86,6 +86,8 @@ export function montarPromptFoto(c: {
   tipo: TipoComodo;
   piso: Acabamento;
   moveis: string[];
+  /** Aberturas do cômodo (`aberturasDoComodo`); vazio omite a linha. */
+  aberturas?: { tipo: TipoAbertura; levaA: string | null }[];
   pontoDeVista: string;
   comReferencias: boolean;
 }): string {
@@ -100,6 +102,10 @@ export function montarPromptFoto(c: {
     `Piso: ${ROTULOS_ACABAMENTO[c.piso].toLowerCase()}.`,
   ];
   if (moveis.length) linhas.push(`Móveis presentes: ${moveis.join(", ")}.`);
+  if (c.aberturas?.length) {
+    const lista = c.aberturas.map((a) => `${ROTULO_ABERTURA[a.tipo]} para ${a.levaA === null ? "o exterior" : `"${a.levaA}"`}`);
+    linhas.push(`Aberturas: ${lista.join(", ")}.`);
+  }
   if (c.comReferencias) {
     linhas.push("As demais imagens são referência de estilo (materiais, cores, iluminação e acabamento); copie o estilo, não o layout delas.");
   }

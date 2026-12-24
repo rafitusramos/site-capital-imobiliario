@@ -401,7 +401,8 @@ export function Planta2D({
             stroke="var(--ouro)"
             strokeWidth={raio / 2.5}
           />
-          {selecionado.poligono.map((p, i) => {
+          {/* Com o modo ponto de vista ativo não há alças: o pointerdown de um canto vai ao svg. */}
+          {!modoAtivo && selecionado.poligono.map((p, i) => {
             const prox = selecionado.poligono[(i + 1) % selecionado.poligono.length];
             const [mx, my] = px([(p[0] + prox[0]) / 2, (p[1] + prox[1]) / 2]);
             return (
@@ -429,7 +430,7 @@ export function Planta2D({
               </g>
             );
           })}
-          {selecionado.poligono.map((p, i) => {
+          {!modoAtivo && selecionado.poligono.map((p, i) => {
             const [cx, cy] = px(p);
             return (
               <Alca

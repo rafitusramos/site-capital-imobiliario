@@ -100,6 +100,12 @@ describe("montarPromptFoto", () => {
     expect(p).toContain("enquadramento horizontal");
     expect(p).toContain("Não invente janelas nem portas");
   });
+  test("lista as aberturas do cômodo; sem aberturas, omite a linha", () => {
+    const p = montarPromptFoto({ ...base, aberturas: [{ tipo: "porta", levaA: "Sala" }, { tipo: "janela", levaA: null }] });
+    expect(p).toContain('Aberturas: porta para "Sala", janela para o exterior.');
+    expect(montarPromptFoto({ ...base, aberturas: [] })).not.toContain("Aberturas:");
+    expect(montarPromptFoto(base)).not.toContain("Aberturas:");
+  });
   test("sem referências não fala de imagens de referência de estilo; com elas, cita as demais", () => {
     expect(montarPromptFoto({ ...base, comReferencias: false })).not.toMatch(/referência/i);
     const p = montarPromptFoto(base);

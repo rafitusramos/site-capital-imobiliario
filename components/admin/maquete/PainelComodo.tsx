@@ -254,7 +254,7 @@ export function PainelComodo({
             onClick={onGerarIa}
             className={BOTAO_PEQUENO}
           >
-            {gerandoIa ? "Gerando imagem… (até 1 minuto)" : "Gerar imagem por IA"}
+            {gerandoIa ? "Gerando imagem… pode levar alguns minutos" : "Gerar imagem por IA"}
           </button>
           <button
             ref={botaoPontoDeVistaRef}

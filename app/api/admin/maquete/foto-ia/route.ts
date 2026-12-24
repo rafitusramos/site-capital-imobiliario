@@ -11,6 +11,7 @@ import { acabamentoDoComodo } from "@/lib/maquete/acabamentos";
 import { dadosMaqueteSchema } from "@/lib/maquete/schema";
 import { ehImagemOtimizavel } from "@/lib/imoveis/imagem-otimizada";
 import {
+  aberturasDoComodo,
   montarPromptFoto,
   moveisDoComodo,
   selecionarReferencias,
@@ -123,9 +124,16 @@ export async function POST(req: Request) {
     console.error("[maquete] não foi possível baixar o original da planta humanizada:", erroDownload?.message ?? "sem arquivo");
     return erro(MENSAGEM_SEM_HUMANIZADA, 409);
   }
+  let bytesHumanizada: Uint8Array;
+  try {
+    bytesHumanizada = new Uint8Array(await arquivo.arrayBuffer());
+  } catch (e) {
+    console.error("[maquete] não foi possível ler o original da planta humanizada:", e instanceof Error ? e.message : "erro");
+    return erro(MENSAGEM_SEM_HUMANIZADA, 409);
+  }
   const humanizada = {
     mime: MIMES_IMAGEM.has(arquivo.type) ? arquivo.type : "image/jpeg",
-    dados: new Uint8Array(await arquivo.arrayBuffer()),
+    dados: bytesHumanizada,
   };
 
   const mpp = dados.data.escala.metros_por_px;
@@ -145,6 +153,7 @@ export async function POST(req: Request) {
     tipo: comodo.tipo,
     piso: acabamentoDoComodo(comodo),
     moveis: moveisDoComodo(dados.data, comodo),
+    aberturas: aberturasDoComodo(dados.data, comodo),
     pontoDeVista: descreverPontoDeVista(dados.data, comodo, pontoDeVista),
     comReferencias: baixadas.length > 0,
   });

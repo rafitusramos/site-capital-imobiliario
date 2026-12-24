@@ -139,7 +139,7 @@ export function DialogoFotoIa({
             />
             {gerando ? (
               <p className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-[var(--abissal)]">
-                Gerando outra imagem… (até 1 minuto)
+                Gerando outra imagem… pode levar alguns minutos
               </p>
             ) : null}
           </div>
