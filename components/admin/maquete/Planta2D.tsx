@@ -209,7 +209,7 @@ export function Planta2D({
   }
 
   function aoPressionar(e: PointerEvent<SVGSVGElement>) {
-    if (!modoAtivo || !selecionado) return;
+    if (!modoAtivo || !selecionado || !e.isPrimary || e.button !== 0) return;
     const p = pontoDoPonteiro(e);
     if (!p || !pontoNoPoligono(p, selecionado.poligono)) return; // fora do cômodo: ignora
     e.preventDefault();
@@ -453,14 +453,15 @@ export function Planta2D({
         </g>
       ) : null}
 
-      {modoAtivo && selecionado && vistaAtual ? (
-        <g className="pointer-events-none" data-testid="ponto-de-vista">
+      {selecionado && vistaAtual ? (
+        <g className="pointer-events-none" data-testid="ponto-de-vista" data-modo={modoAtivo ? "ativo" : "discreto"} opacity={modoAtivo ? 1 : 0.55}>
           <polygon
             points={conePontoDeVista(vistaAtual, alcanceDoCone(selecionado)).map((p) => px(p).join(",")).join(" ")}
             fill={COR_PONTO_DE_VISTA}
             fillOpacity={0.22}
             stroke={COR_PONTO_DE_VISTA}
             strokeWidth={raio / 4}
+            strokeDasharray={modoAtivo ? undefined : `${raio} ${raio / 2}`}
           />
           <line
             x1={px(vistaAtual.camera)[0]}

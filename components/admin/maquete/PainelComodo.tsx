@@ -63,6 +63,7 @@ interface PainelComodoProps {
   /** Modo "Escolher ponto de vista" da planta 2D (a câmera da foto por IA). */
   modoPontoDeVista: boolean;
   onAlternarPontoDeVista: () => void;
+  botaoPontoDeVistaRef?: Ref<HTMLButtonElement>;
 }
 
 const TITULO_ORIGEM_TRAVADA = "Imagem gerada por IA, com o aviso “Imagem ilustrativa” na própria foto: a origem não pode mudar.";
@@ -89,6 +90,7 @@ export function PainelComodo({
   botaoIaRef,
   modoPontoDeVista,
   onAlternarPontoDeVista,
+  botaoPontoDeVistaRef,
 }: PainelComodoProps) {
   const idMotivoIa = useId();
   const [escolhendo, setEscolhendo] = useState(false);
@@ -255,6 +257,7 @@ export function PainelComodo({
             {gerandoIa ? "Gerando imagem… (até 1 minuto)" : "Gerar imagem por IA"}
           </button>
           <button
+            ref={botaoPontoDeVistaRef}
             type="button"
             aria-pressed={modoPontoDeVista}
             onClick={onAlternarPontoDeVista}

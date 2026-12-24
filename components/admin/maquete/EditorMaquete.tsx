@@ -222,6 +222,7 @@ function EditorComMaquete({
   // Ponto de vista da foto por IA: transitório (não vai para `dados`, não suja a maquete).
   const [pontosDeVista, setPontosDeVista] = useState<Record<string, PontoDeVista>>({});
   const [modoPontoDeVista, setModoPontoDeVista] = useState(false);
+  const botaoPontoDeVistaRef = useRef<HTMLButtonElement>(null);
   const botaoIaRef = useRef<HTMLButtonElement>(null);
   const pedidoIa = useRef<AbortController | null>(null);
   const [fotoIa, setFotoIa] = useState<{ comodoId: string; imagem: string } | null>(null);
@@ -269,6 +270,7 @@ function EditorComMaquete({
   ) {
     setDados((atual) => adicionarItem(atual, colecao, item as never));
     setSelecionadoIdBruto(null);
+    setModoPontoDeVista(false);
     setItemSel({ colecao, id: item.id });
   }
 
@@ -696,7 +698,11 @@ function EditorComMaquete({
             pontoDeVista={selecionado ? (pontosDeVista[selecionado.id] ?? pontoDeVistaPadrao(selecionado)) : null}
             modoPontoDeVista={modoPontoDeVista && selecionado !== null}
             onPontoDeVista={(v) => selecionado && setPontosDeVista((atual) => ({ ...atual, [selecionado.id]: v }))}
-            onSairPontoDeVista={() => setModoPontoDeVista(false)}
+            onSairPontoDeVista={() => {
+              setModoPontoDeVista(false);
+              // O svg perde o tabIndex ao sair do modo: devolve o foco ao botão que o liga.
+              setTimeout(() => botaoPontoDeVistaRef.current?.focus(), 0);
+            }}
           />
           <p className="text-xs text-neutral-600">
             Clique num cômodo, parede, abertura ou móvel para editar. Arraste os pontos (ou use as setas: 0,05 m; com Shift,
@@ -850,6 +856,7 @@ function EditorComMaquete({
             gerandoIa={gerandoIa}
             motivoSemIa={motivoSemIa}
             botaoIaRef={botaoIaRef}
+            botaoPontoDeVistaRef={botaoPontoDeVistaRef}
             modoPontoDeVista={modoPontoDeVista}
             onAlternarPontoDeVista={() => setModoPontoDeVista((m) => !m)}
           />
