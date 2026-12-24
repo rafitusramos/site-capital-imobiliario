@@ -51,7 +51,7 @@ export interface ChamadaRpc {
 
 export interface ChamadaStorage {
   bucket: string;
-  metodo: "upload" | "getPublicUrl";
+  metodo: "upload" | "download" | "getPublicUrl";
   args: unknown[];
 }
 
@@ -79,6 +79,7 @@ export function criarSupabaseFalso() {
   const respostasTabela = new Map<string, RespostaFalsa[]>();
   const respostasRpc = new Map<string, RespostaFalsa[]>();
   const respostasUpload = new Map<string, RespostaFalsa[]>();
+  const respostasDownload = new Map<string, RespostaFalsa[]>();
   const respostasPublicUrl = new Map<string, string>();
   // Respostas explícitas "para qualquer número de chamadas" (ver programarPadrao).
   const padroesTabela = new Map<string, RespostaFalsa>();
@@ -131,6 +132,12 @@ export function criarSupabaseFalso() {
     const fila = respostasUpload.get(bucket) ?? [];
     fila.push(resposta);
     respostasUpload.set(bucket, fila);
+  }
+
+  function programarDownload(bucket: string, resposta: RespostaFalsa) {
+    const fila = respostasDownload.get(bucket) ?? [];
+    fila.push(resposta);
+    respostasDownload.set(bucket, fila);
   }
 
   function programarPublicUrl(bucket: string, url: string) {
@@ -259,6 +266,10 @@ export function criarSupabaseFalso() {
           chamadasStorage.push({ bucket, metodo: "upload", args });
           return consumir(respostasUpload.get(bucket), undefined, `storage ${bucket}.upload`);
         }),
+        download: vi.fn(async (...args: unknown[]) => {
+          chamadasStorage.push({ bucket, metodo: "download", args });
+          return consumir(respostasDownload.get(bucket), undefined, `storage ${bucket}.download`);
+        }),
         getPublicUrl: vi.fn((...args: unknown[]) => {
           chamadasStorage.push({ bucket, metodo: "getPublicUrl", args });
           const url = respostasPublicUrl.get(bucket) ?? `https://fake.supabase.co/storage/v1/object/public/${bucket}/${args[0]}`;
@@ -279,6 +290,7 @@ export function criarSupabaseFalso() {
     programarRpc,
     programarRpcPadrao,
     programarUpload,
+    programarDownload,
     programarPublicUrl,
     definirUsuario,
     definirPapel,

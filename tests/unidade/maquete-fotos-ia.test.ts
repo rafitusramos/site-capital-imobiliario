@@ -83,23 +83,28 @@ describe("selecionarReferencias", () => {
 });
 
 describe("montarPromptFoto", () => {
-  const base = { nome: "Suíte master", tipo: "suite" as const, piso: "madeira" as const, moveis: ["cama_casal"], comReferencias: true };
-  test("traz nome, imagem 1 como layout, sem pessoas e sem texto", () => {
+  const pontoDeVista = 'A foto é tirada do canto inferior direito do ambiente "Suíte master", na altura dos olhos (1,6 m), olhando para a janela que dá para o exterior.';
+  const base = { nome: "Suíte master", tipo: "suite" as const, piso: "madeira" as const, moveis: ["cama_casal"], pontoDeVista, comReferencias: true };
+  test("traz nome, ponto de vista, imagens 1 e 2, marcação fora da foto, sem pessoas e sem texto", () => {
     const p = montarPromptFoto(base);
     expect(p).toContain("Suíte master");
+    expect(p).toContain(pontoDeVista);
     expect(p).toMatch(/imagem 1/i);
-    expect(p).toMatch(/layout/i);
+    expect(p).toMatch(/imagem 2/i);
+    expect(p).toMatch(/marcação[^.]*não deve aparecer na foto/i);
     expect(p).toContain("sem pessoas");
     expect(p).toContain("sem texto");
   });
   test("pede enquadramento horizontal e proíbe inventar janelas ou portas", () => {
     const p = montarPromptFoto(base);
     expect(p).toContain("enquadramento horizontal");
-    expect(p).toContain("invente janelas nem portas que não existem na imagem 1");
+    expect(p).toContain("Não invente janelas nem portas");
   });
-  test("sem referências não fala de imagens de referência de estilo", () => {
+  test("sem referências não fala de imagens de referência de estilo; com elas, cita as demais", () => {
     expect(montarPromptFoto({ ...base, comReferencias: false })).not.toMatch(/referência/i);
-    expect(montarPromptFoto(base)).toMatch(/referência/i);
+    const p = montarPromptFoto(base);
+    expect(p).toMatch(/demais imagens/i);
+    expect(p).toMatch(/estilo/i);
   });
 });
 

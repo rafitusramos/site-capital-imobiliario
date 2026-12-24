@@ -1,6 +1,17 @@
 import { describe, expect, test } from "vitest";
 import sharp from "sharp";
-import { normalizarJpeg } from "@/lib/maquete/imagem-ia";
+import { desenharPontoDeVista, normalizarJpeg } from "@/lib/maquete/imagem-ia";
+
+describe("desenharPontoDeVista", () => {
+  test("devolve PNG do mesmo tamanho com a câmera marcada", async () => {
+    const original = await sharp({ create: { width: 400, height: 300, channels: 3, background: "#ffffff" } }).png().toBuffer();
+    const r = await desenharPontoDeVista(new Uint8Array(original), { camera: [100, 150], alvo: [300, 150] });
+    const meta = await sharp(Buffer.from(r)).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["png", 400, 300]);
+    const px = async (b: Buffer) => (await sharp(b).extract({ left: 100, top: 150, width: 1, height: 1 }).raw().toBuffer()).toString("hex");
+    expect(await px(Buffer.from(r))).not.toBe(await px(original));
+  });
+});
 
 async function png(largura: number, altura: number): Promise<string> {
   const buf = await sharp({ create: { width: largura, height: altura, channels: 3, background: "#884422" } }).png().toBuffer();

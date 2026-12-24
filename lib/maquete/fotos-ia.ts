@@ -77,19 +77,26 @@ export const ROTULO_TIPO: Record<TipoComodo, string> = {
   outro: "ambiente",
 };
 
-/** Instrução para o modelo de imagem. A imagem 1 é a vista 3D (layout); as demais, só estilo. */
+/**
+ * Instrução para o modelo de imagem. A imagem 1 é a planta original com a câmera e a direção do
+ * olhar marcadas; a 2, a planta humanizada (estilo e 3D); as demais, só estilo.
+ */
 export function montarPromptFoto(c: {
   nome: string;
   tipo: TipoComodo;
   piso: Acabamento;
   moveis: string[];
+  pontoDeVista: string;
   comReferencias: boolean;
 }): string {
   const tipo = ROTULO_TIPO[c.tipo] ?? "ambiente";
   const moveis = [...new Set(c.moveis)].map((m) => (m in TIPOS_MOVEL ? m.replace(/_/g, " ") : m));
   const linhas = [
     `Gere uma fotografia realista de arquitetura de interiores de um(a) ${tipo} chamado(a) "${c.nome}" de um apartamento.`,
-    "A imagem 1 é uma vista 3D simplificada do cômodo: mantenha exatamente o layout, as proporções, a posição das paredes, portas, janelas e dos móveis dela.",
+    "A imagem 1 é a planta baixa original com a posição da câmera (círculo) e a direção do olhar (seta) marcadas em rosa; a marcação não deve aparecer na foto.",
+    "A imagem 2 é a planta humanizada em 3D do mesmo imóvel: use-a para os materiais, as cores, os móveis e o acabamento.",
+    c.pontoDeVista,
+    "Mantenha exatamente o layout, as proporções, a posição das paredes, portas, janelas e dos móveis da planta.",
     `Piso: ${ROTULOS_ACABAMENTO[c.piso].toLowerCase()}.`,
   ];
   if (moveis.length) linhas.push(`Móveis presentes: ${moveis.join(", ")}.`);
@@ -97,8 +104,8 @@ export function montarPromptFoto(c: {
     linhas.push("As demais imagens são referência de estilo (materiais, cores, iluminação e acabamento); copie o estilo, não o layout delas.");
   }
   linhas.push(
-    "Luz natural suave, ambiente limpo e organizado, acabamento de empreendimento imobiliário, ponto de vista de câmera semelhante ao da imagem 1, em enquadramento horizontal.",
-    "Não invente janelas nem portas que não existem na imagem 1.",
+    "Luz natural suave, ambiente limpo e organizado, acabamento de empreendimento imobiliário, em enquadramento horizontal.",
+    "Não invente janelas nem portas que não existem na planta.",
     "Imagem sem pessoas, sem texto, sem logotipos e sem marca d'água.",
   );
   return linhas.join("\n");
