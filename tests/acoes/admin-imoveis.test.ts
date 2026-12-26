@@ -398,6 +398,7 @@ describe("uploadImagemImovel", () => {
     expect(resultado).toEqual({
       sucesso: true,
       url: "https://cdn.example.com/imovel-images/xyz.webp",
+      original: expect.stringMatching(/^[0-9a-f-]{36}\.(jpg|png|webp|gif)$/),
     });
 
     // Sobe nos dois buckets: original sem marca no privado, marcado no público.
@@ -409,6 +410,46 @@ describe("uploadImagemImovel", () => {
     const uploadPublico = uploads.find((u) => u.bucket === "imovel-images");
     const opcoesPublico = uploadPublico?.args[2] as Record<string, unknown> | undefined;
     expect(opcoesPublico?.contentType).toBe("image/webp");
+  });
+
+  test("ilustrativa=1 grava ia-<uuid> nos dois buckets", async () => {
+    const falso = montarSupabase();
+    falso.definirUsuario({ id: "user-1" });
+    falso.programarUpload("imovel-images-originais", { data: { path: "x" }, error: null });
+    falso.programarUpload("imovel-images", { data: { path: "x" }, error: null });
+    falso.programarPublicUrl("imovel-images", "https://cdn.example.com/imovel-images/ia-x.webp");
+    const fd = new FormData();
+    fd.set("arquivo", await arquivoJpegValido());
+    fd.set("ilustrativa", "1");
+
+    const resultado = await uploadImagemImovel(fd);
+
+    expect(resultado.sucesso).toBe(true);
+    const uploads = falso.chamadasStorage.filter((c) => c.metodo === "upload");
+    expect(uploads).toHaveLength(2);
+    for (const u of uploads) {
+      expect(String(u.args[0])).toMatch(/^ia-[0-9a-f-]+\.(webp|jpg)$/);
+    }
+    expect(resultado.original).toBe(String(uploads.find((u) => u.bucket === "imovel-images-originais")?.args[0]));
+    expect(resultado.original).toMatch(/^ia-[0-9a-f-]{36}\.jpg$/);
+  });
+
+  test("sem o campo ilustrativa os caminhos não levam prefixo", async () => {
+    const falso = montarSupabase();
+    falso.definirUsuario({ id: "user-1" });
+    falso.programarUpload("imovel-images-originais", { data: { path: "x" }, error: null });
+    falso.programarUpload("imovel-images", { data: { path: "x" }, error: null });
+    falso.programarPublicUrl("imovel-images", "https://cdn.example.com/imovel-images/x.webp");
+    const fd = new FormData();
+    fd.set("arquivo", await arquivoJpegValido());
+
+    await uploadImagemImovel(fd);
+
+    const uploads = falso.chamadasStorage.filter((c) => c.metodo === "upload");
+    expect(uploads).toHaveLength(2);
+    for (const u of uploads) {
+      expect(String(u.args[0])).not.toMatch(/^ia-/);
+    }
   });
 
   test("erro ao subir o original aborta antes de marcar", async () => {

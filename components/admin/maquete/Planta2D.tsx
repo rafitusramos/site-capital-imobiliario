@@ -1,7 +1,17 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ehMureta } from "@/lib/maquete/mureta";
+import {
+  PASSO_CAMERA_M,
+  PASSO_GIRO_GRAUS,
+  alcanceDoCone,
+  conePontoDeVista,
+  girarAlvo,
+  moverCamera,
+  type PontoDeVista,
+} from "@/lib/maquete/ponto-de-vista";
+import { pontoNoPoligono } from "@/lib/maquete/vista";
 import type { DadosMaquete, Ponto } from "@/lib/maquete/tipos";
 import {
   PASSO_TECLADO_GRANDE_M,
@@ -27,7 +37,16 @@ interface Planta2DProps {
   itemSelecionado: ItemSelecionado | null;
   onSelecionarItem: (item: ItemSelecionado | null) => void;
   onMudar: (dados: DadosMaquete) => void;
+  /** Ponto de vista do cômodo selecionado (câmera da foto por IA), em metros da planta. */
+  pontoDeVista?: PontoDeVista | null;
+  /** Com o modo ativo, clicar e arrastar dentro do cômodo selecionado escolhe o ponto de vista. */
+  modoPontoDeVista?: boolean;
+  onPontoDeVista?: (v: PontoDeVista) => void;
+  /** Esc com o foco na planta. */
+  onSairPontoDeVista?: () => void;
 }
+
+const COR_PONTO_DE_VISTA = "#0b6bcb";
 
 const TECLAS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -124,9 +143,20 @@ export function Planta2D({
   itemSelecionado,
   onSelecionarItem,
   onMudar,
+  pontoDeVista = null,
+  modoPontoDeVista = false,
+  onPontoDeVista,
+  onSairPontoDeVista,
 }: Planta2DProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [vertice, setVertice] = useState<number | null>(null);
+  // Arraste do ponto de vista em andamento (ainda não confirmado em `onPontoDeVista`).
+  const [arrasto, setArrasto] = useState<PontoDeVista | null>(null);
+  const arrastoRef = useRef<PontoDeVista | null>(null);
+
+  useEffect(() => {
+    if (modoPontoDeVista) svgRef.current?.focus();
+  }, [modoPontoDeVista]);
 
   const { largura_px: W, altura_px: H } = dados.imagem;
   const mpp = dados.escala.metros_por_px;
@@ -163,14 +193,92 @@ export function Planta2D({
     if (selecionado) onMudar(moverVertice(dados, selecionado.id, i, ponto));
   }
 
+  const modoAtivo = modoPontoDeVista && selecionado !== null && !!onPontoDeVista;
+  const vistaAtual = arrasto ?? pontoDeVista;
+
+  /** Ponteiro → metros da planta, sem limitar. */
+  function pontoDoPonteiro(e: PointerEvent<SVGSVGElement>): Ponto | null {
+    const el = svgRef.current;
+    const ctm = el?.getScreenCTM();
+    if (!el || !ctm) return null;
+    const pt = el.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const p = pt.matrixTransform(ctm.inverse());
+    return [p.x * mpp, p.y * mpp];
+  }
+
+  function aoPressionar(e: PointerEvent<SVGSVGElement>) {
+    if (!modoAtivo || !selecionado || !e.isPrimary || e.button !== 0) return;
+    const p = pontoDoPonteiro(e);
+    if (!p || !pontoNoPoligono(p, selecionado.poligono)) return; // fora do cômodo: ignora
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    // Um clique simples só move a câmera e mantém para onde ela olhava.
+    const inicial: PontoDeVista = { camera: p, alvo: vistaAtual?.alvo ?? p };
+    arrastoRef.current = inicial;
+    setArrasto(inicial);
+  }
+
+  function aoArrastar(e: PointerEvent<SVGSVGElement>) {
+    const atual = arrastoRef.current;
+    if (!atual) return;
+    const p = pontoDoPonteiro(e);
+    if (!p) return;
+    const novo: PontoDeVista = { camera: atual.camera, alvo: limitar(p) };
+    arrastoRef.current = novo;
+    setArrasto(novo);
+  }
+
+  function aoSoltar(e: PointerEvent<SVGSVGElement>) {
+    const final = arrastoRef.current;
+    if (!final) return;
+    arrastoRef.current = null;
+    setArrasto(null);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    onPontoDeVista?.(final);
+  }
+
+  function aoTeclarPontoDeVista(e: KeyboardEvent<SVGSVGElement>) {
+    if (!modoAtivo || !selecionado || e.target !== e.currentTarget) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onSairPontoDeVista?.();
+      return;
+    }
+    const dir = TECLAS[e.key];
+    if (!dir || !vistaAtual) return;
+    e.preventDefault();
+    const novo = e.shiftKey
+      ? girarAlvo(vistaAtual, (dir[0] + dir[1]) * PASSO_GIRO_GRAUS)
+      : moverCamera(vistaAtual, dir[0] * PASSO_CAMERA_M, dir[1] * PASSO_CAMERA_M, selecionado);
+    if (novo !== vistaAtual) onPontoDeVista?.({ camera: novo.camera, alvo: limitar(novo.alvo) });
+  }
+
   return (
     <svg
       ref={svgRef}
       viewBox={`0 0 ${W} ${H}`}
       role="group"
-      aria-label="Planta 2D da maquete"
-      className="block h-auto w-full touch-none select-none rounded-md border border-neutral-300 bg-[var(--branco)]"
+      aria-label={
+        modoAtivo
+          ? "Planta 2D da maquete. Modo ponto de vista: clique onde fica a câmera e arraste para onde ela olha. Setas movem a câmera 0,1 m; Shift e setas giram o olhar; Esc sai."
+          : "Planta 2D da maquete"
+      }
+      tabIndex={modoAtivo ? 0 : undefined}
+      className={`block h-auto w-full touch-none select-none rounded-md border border-neutral-300 bg-[var(--branco)] ${
+        modoAtivo ? "cursor-crosshair outline-none focus-visible:ring-2 focus-visible:ring-[var(--ouro)]" : ""
+      }`}
+      onPointerDown={aoPressionar}
+      onPointerMove={aoArrastar}
+      onPointerUp={aoSoltar}
+      onPointerCancel={() => {
+        arrastoRef.current = null;
+        setArrasto(null);
+      }}
+      onKeyDown={aoTeclarPontoDeVista}
       onClick={() => {
+        if (modoAtivo) return; // o clique do ponto de vista não deseleciona o cômodo
         onSelecionar(null);
         onSelecionarItem(null);
         setVertice(null);
@@ -293,7 +401,8 @@ export function Planta2D({
             stroke="var(--ouro)"
             strokeWidth={raio / 2.5}
           />
-          {selecionado.poligono.map((p, i) => {
+          {/* Com o modo ponto de vista ativo não há alças: o pointerdown de um canto vai ao svg. */}
+          {!modoAtivo && selecionado.poligono.map((p, i) => {
             const prox = selecionado.poligono[(i + 1) % selecionado.poligono.length];
             const [mx, my] = px([(p[0] + prox[0]) / 2, (p[1] + prox[1]) / 2]);
             return (
@@ -321,7 +430,7 @@ export function Planta2D({
               </g>
             );
           })}
-          {selecionado.poligono.map((p, i) => {
+          {!modoAtivo && selecionado.poligono.map((p, i) => {
             const [cx, cy] = px(p);
             return (
               <Alca
@@ -342,6 +451,36 @@ export function Planta2D({
               />
             );
           })}
+        </g>
+      ) : null}
+
+      {selecionado && vistaAtual ? (
+        <g className="pointer-events-none" data-testid="ponto-de-vista" data-modo={modoAtivo ? "ativo" : "discreto"} opacity={modoAtivo ? 1 : 0.55}>
+          <polygon
+            points={conePontoDeVista(vistaAtual, alcanceDoCone(selecionado)).map((p) => px(p).join(",")).join(" ")}
+            fill={COR_PONTO_DE_VISTA}
+            fillOpacity={0.22}
+            stroke={COR_PONTO_DE_VISTA}
+            strokeWidth={raio / 4}
+            strokeDasharray={modoAtivo ? undefined : `${raio} ${raio / 2}`}
+          />
+          <line
+            x1={px(vistaAtual.camera)[0]}
+            y1={px(vistaAtual.camera)[1]}
+            x2={px(vistaAtual.alvo)[0]}
+            y2={px(vistaAtual.alvo)[1]}
+            stroke={COR_PONTO_DE_VISTA}
+            strokeWidth={raio / 3}
+          />
+          <circle cx={px(vistaAtual.alvo)[0]} cy={px(vistaAtual.alvo)[1]} r={raio * 0.6} fill={COR_PONTO_DE_VISTA} />
+          <circle
+            cx={px(vistaAtual.camera)[0]}
+            cy={px(vistaAtual.camera)[1]}
+            r={raio * 0.9}
+            fill="var(--branco)"
+            stroke={COR_PONTO_DE_VISTA}
+            strokeWidth={raio / 2.5}
+          />
         </g>
       ) : null}
 

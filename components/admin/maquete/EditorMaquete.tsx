@@ -1,16 +1,26 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  definirPlantaHumanizada,
   despublicarMaquete,
   excluirMaquete,
   publicarMaquete,
   salvarFotosMaquete,
   salvarMaquete,
 } from "@/app/actions/admin-maquetes";
+import { uploadImagemImovel } from "@/app/actions/admin-imoveis";
+import { prepararImagem } from "@/lib/imoveis/redimensionar";
+import {
+  arquivoDaDataUrl,
+  motivoSemIa as calcularMotivoSemIa,
+  motivoSemPlantaHumanizada,
+  pontoDeVistaPadrao,
+} from "@/lib/maquete/vista";
+import { validarPontoDeVista, type PontoDeVista } from "@/lib/maquete/ponto-de-vista";
 import { ConfirmarAcao } from "@/components/admin/ConfirmarAcao";
 import { useGuardaAlteracoes } from "@/components/admin/useGuardaAlteracoes";
 import { useToast } from "@/lib/admin/toast";
@@ -21,6 +31,8 @@ import { TIPOS_MOVEL } from "@/lib/maquete/catalogo-moveis";
 import type { DadosMaquete, TipoAbertura, TipoMovel } from "@/lib/maquete/tipos";
 import type { MaqueteAdminCompleta } from "@/lib/queries/maquetes";
 import { BandejaFotos } from "./BandejaFotos";
+import { DialogoFotoIa } from "./DialogoFotoIa";
+import { DialogoPlantaHumanizada } from "./DialogoPlantaHumanizada";
 import {
   adicionarItem,
   assinaturaFotos,
@@ -69,6 +81,15 @@ const TIPOS_MOVEL_LISTA = Object.keys(TIPOS_MOVEL) as TipoMovel[];
 const ROTULO_COLECAO = { paredes: "parede", aberturas: "abertura", moveis: "móvel" } as const;
 
 const fmt = (n: number) => n.toFixed(1).replace(".", ",");
+
+/** dd/mm/aaaa no fuso de São Paulo (o servidor é UTC: sem o fuso o SSR diverge do cliente). */
+const formatarDia = (iso: string) =>
+  new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date(iso));
 
 /** POST na rota de geração; no sucesso recarrega a página (o servidor traz a maquete nova). */
 function useGerar(tipologiaId: string) {
@@ -198,12 +219,36 @@ function EditorComMaquete({
   const [ocupado, setOcupado] = useState<"salvar" | "publicar" | "excluir" | null>(null);
   const [confirmando, setConfirmando] = useState<"gerar" | "excluir" | null>(null);
   const [semWebGL, setSemWebGL] = useState(false);
+  // Ponto de vista da foto por IA: transitório (não vai para `dados`, não suja a maquete).
+  const [pontosDeVista, setPontosDeVista] = useState<Record<string, PontoDeVista>>({});
+  const [modoPontoDeVista, setModoPontoDeVista] = useState(false);
+  const botaoPontoDeVistaRef = useRef<HTMLButtonElement>(null);
+  const botaoIaRef = useRef<HTMLButtonElement>(null);
+  const pedidoIa = useRef<AbortController | null>(null);
+  const [fotoIa, setFotoIa] = useState<{ comodoId: string; imagem: string } | null>(null);
+  const [gerandoIa, setGerandoIa] = useState(false);
+  const [aceitandoIa, setAceitandoIa] = useState(false);
+  // Coluna ausente (migration 045 não rodou): o bloco da planta humanizada nem aparece.
+  const plantaDisponivel = "planta_humanizada_url" in maquete;
+  const botaoPlantaRef = useRef<HTMLButtonElement>(null);
+  const pedidoPlanta = useRef<AbortController | null>(null);
+  const [plantaHumanizada, setPlantaHumanizada] = useState<{ url: string; em: string } | null>(() =>
+    maquete.planta_humanizada_url
+      ? { url: maquete.planta_humanizada_url, em: maquete.planta_humanizada_em ?? "" }
+      : null,
+  );
+  const [previaPlanta, setPreviaPlanta] = useState<string | null>(null);
+  const [gerandoPlanta, setGerandoPlanta] = useState(false);
+  const [aceitandoPlanta, setAceitandoPlanta] = useState(false);
 
   const fotosGravar = useMemo(() => fotosParaGravar(fotos, dados), [fotos, dados]);
   const chaveFotos = assinaturaFotos(fotos, dados);
   const dadosMudaram = JSON.stringify(dados) !== baseDados;
   const fotosMudaram = chaveFotos !== baseFotos;
   const sujo = dadosMudaram || fotosMudaram;
+  // Só a geometria bloqueia a IA: o servidor monta o pedido a partir de `dados` do banco.
+  const motivoSemIa = calcularMotivoSemIa({ dadosMudaram, temPlantaHumanizada: plantaHumanizada !== null });
+  const motivoSemPlanta = motivoSemPlantaHumanizada({ dadosMudaram });
   const { saidaPendente, confirmarSaida, cancelarSaida } = useGuardaAlteracoes(sujo);
 
   const selecionado = dados.comodos.find((c) => c.id === selecionadoId) ?? null;
@@ -214,6 +259,7 @@ function EditorComMaquete({
 
   // Cômodo e item (parede/abertura/móvel) são seleções exclusivas.
   function setSelecionadoId(id: string | null) {
+    if (id !== selecionadoId) setModoPontoDeVista(false);
     setSelecionadoIdBruto(id);
     if (id) setItemSel(null);
   }
@@ -224,6 +270,7 @@ function EditorComMaquete({
   ) {
     setDados((atual) => adicionarItem(atual, colecao, item as never));
     setSelecionadoIdBruto(null);
+    setModoPontoDeVista(false);
     setItemSel({ colecao, id: item.id });
   }
 
@@ -269,6 +316,160 @@ function EditorComMaquete({
       mostrarToast("erro", "Não foi possível concluir. Tente de novo.");
     } finally {
       setOcupado(null);
+    }
+  }
+
+  /** Pede a imagem à rota com o ponto de vista do cômodo (escolhido ou padrão) e abre (ou atualiza) a prévia. */
+  async function gerarFotoIa(comodoId: string) {
+    const comodo = dados.comodos.find((c) => c.id === comodoId);
+    if (!comodo) return;
+    const ponto = pontosDeVista[comodoId] ?? pontoDeVistaPadrao(comodo);
+    const invalido = validarPontoDeVista(dados, comodo, ponto);
+    if (invalido) {
+      mostrarToast("erro", invalido);
+      return;
+    }
+    pedidoIa.current?.abort();
+    const controle = new AbortController();
+    pedidoIa.current = controle;
+    setGerandoIa(true);
+    try {
+      const resposta = await fetch("/api/admin/maquete/foto-ia/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ maqueteId: maquete.id, comodoId, camera: ponto.camera, alvo: ponto.alvo }),
+        signal: controle.signal,
+      });
+      const corpo = (await resposta.json().catch(() => ({}))) as { imagem?: string; erro?: string };
+      if (controle.signal.aborted) return;
+      if (!resposta.ok || !corpo.imagem) {
+        mostrarToast("erro", corpo.erro ?? "Não foi possível gerar a imagem.");
+        return;
+      }
+      setFotoIa({ comodoId, imagem: corpo.imagem });
+    } catch (e) {
+      if (controle.signal.aborted) return;
+      console.error("[EditorMaquete] foto por IA", e);
+      mostrarToast("erro", "Não foi possível gerar a imagem. Verifique a conexão e tente de novo.");
+    } finally {
+      if (pedidoIa.current === controle) {
+        pedidoIa.current = null;
+        setGerandoIa(false);
+      }
+    }
+  }
+
+  function descartarFotoIa() {
+    pedidoIa.current?.abort();
+    pedidoIa.current = null;
+    setGerandoIa(false);
+    setFotoIa(null);
+  }
+
+  /** Aceitar = mesmo upload das fotos do admin, com o aviso "Imagem ilustrativa" queimado. */
+  async function aceitarFotoIa() {
+    if (!fotoIa) return;
+    setAceitandoIa(true);
+    try {
+      const arquivo = arquivoDaDataUrl(fotoIa.imagem, "foto-ia");
+      if (!arquivo) {
+        mostrarToast("erro", "A imagem gerada veio num formato inválido. Gere outra.");
+        return;
+      }
+      const formData = new FormData();
+      formData.append("arquivo", await prepararImagem(arquivo));
+      formData.append("ilustrativa", "1");
+      const r = await uploadImagemImovel(formData);
+      if (!r.sucesso || !r.url) {
+        mostrarToast("erro", r.erro ?? "Não foi possível enviar a imagem.");
+        return;
+      }
+      const url = r.url;
+      setFotos((atual) => [...atual, { chave: chaveNova(), comodo_id: fotoIa.comodoId, url, origem: "ia" }]);
+      setFotoIa(null);
+      mostrarToast("sucesso", "Imagem aceita. Salve o rascunho para gravá-la na maquete.");
+    } catch (e) {
+      console.error("[EditorMaquete] aceitar foto por IA", e);
+      mostrarToast("erro", "Não foi possível enviar a imagem.");
+    } finally {
+      setAceitandoIa(false);
+    }
+  }
+
+  /** Pede a planta à rota. Com `correcao` envia também a prévia atual; sem ela, gera do zero. */
+  async function gerarPlantaHumanizada(correcao: string) {
+    pedidoPlanta.current?.abort();
+    const controle = new AbortController();
+    pedidoPlanta.current = controle;
+    setGerandoPlanta(true);
+    try {
+      const resposta = await fetch("/api/admin/maquete/planta-humanizada/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          correcao && previaPlanta
+            ? { maqueteId: maquete.id, correcao, anterior: previaPlanta }
+            : { maqueteId: maquete.id },
+        ),
+        signal: controle.signal,
+      });
+      const corpo = (await resposta.json().catch(() => ({}))) as { imagem?: string; erro?: string };
+      if (controle.signal.aborted) return;
+      if (!resposta.ok || !corpo.imagem) {
+        mostrarToast("erro", corpo.erro ?? "Não foi possível gerar a planta humanizada.");
+        return;
+      }
+      setPreviaPlanta(corpo.imagem);
+    } catch (e) {
+      if (controle.signal.aborted) return;
+      console.error("[EditorMaquete] planta humanizada", e);
+      mostrarToast("erro", "Não foi possível gerar a planta humanizada. Verifique a conexão e tente de novo.");
+    } finally {
+      if (pedidoPlanta.current === controle) {
+        pedidoPlanta.current = null;
+        setGerandoPlanta(false);
+      }
+    }
+  }
+
+  function descartarPlanta() {
+    pedidoPlanta.current?.abort();
+    pedidoPlanta.current = null;
+    setGerandoPlanta(false);
+    setPreviaPlanta(null);
+  }
+
+  /** Aceitar = upload com "Imagem ilustrativa" + gravação na maquete. Não mexe em `dados`. */
+  async function aceitarPlanta() {
+    if (!previaPlanta) return;
+    setAceitandoPlanta(true);
+    try {
+      const arquivo = arquivoDaDataUrl(previaPlanta, "planta-humanizada");
+      if (!arquivo) {
+        mostrarToast("erro", "A imagem gerada veio num formato inválido. Gere outra.");
+        return;
+      }
+      const formData = new FormData();
+      formData.append("arquivo", await prepararImagem(arquivo));
+      formData.append("ilustrativa", "1");
+      const r = await uploadImagemImovel(formData);
+      if (!r.sucesso || !r.url || !r.original) {
+        mostrarToast("erro", r.erro ?? "Não foi possível enviar a imagem.");
+        return;
+      }
+      const g = await definirPlantaHumanizada(maquete.id, r.url, r.original);
+      if (!g.sucesso) {
+        mostrarToast("erro", g.erro ?? "Não foi possível guardar a planta humanizada.");
+        return;
+      }
+      setPlantaHumanizada({ url: r.url, em: new Date().toISOString() });
+      setPreviaPlanta(null);
+      mostrarToast("sucesso", "Planta humanizada aceita.");
+    } catch (e) {
+      console.error("[EditorMaquete] aceitar planta humanizada", e);
+      mostrarToast("erro", "Não foi possível guardar a planta humanizada.");
+    } finally {
+      setAceitandoPlanta(false);
     }
   }
 
@@ -423,6 +624,43 @@ function EditorComMaquete({
         </p>
       </div>
 
+      {plantaDisponivel ? (
+        <section aria-label="Planta humanizada" className="space-y-2 rounded-md border border-neutral-200 bg-white p-4">
+          <h3 className="text-sm font-semibold text-[var(--abissal)]">Planta humanizada</h3>
+          {plantaHumanizada ? (
+            <div className="flex items-center gap-3">
+              {/* URL do bucket do admin; miniatura pequena, sem otimizador. */}
+              <img
+                src={plantaHumanizada.url}
+                alt="Planta humanizada aceita"
+                className="h-20 w-auto rounded-md border border-neutral-200 object-contain"
+              />
+              {plantaHumanizada.em ? (
+                <p className="text-sm text-neutral-700">Gerada em {formatarDia(plantaHumanizada.em)}</p>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              ref={botaoPlantaRef}
+              type="button"
+              disabled={gerandoPlanta || previaPlanta !== null || motivoSemPlanta !== null}
+              title={motivoSemPlanta ?? undefined}
+              onClick={() => void gerarPlantaHumanizada("")}
+              className={BOTAO_SECUNDARIO}
+            >
+              Gerar planta humanizada
+            </button>
+            {gerandoPlanta && previaPlanta === null ? (
+              <p role="status" className="text-sm text-neutral-700">
+                Gerando… pode levar alguns minutos
+              </p>
+            ) : null}
+            {motivoSemPlanta ? <p className="text-xs text-neutral-600">{motivoSemPlanta}</p> : null}
+          </div>
+        </section>
+      ) : null}
+
       {pavimentos.length > 1 ? (
         <div role="tablist" aria-label="Pavimentos" className="flex flex-wrap gap-2">
           {pavimentos.map((p) => (
@@ -457,6 +695,14 @@ function EditorComMaquete({
             itemSelecionado={itemSel}
             onSelecionarItem={setItemSel}
             onMudar={setDados}
+            pontoDeVista={selecionado ? (pontosDeVista[selecionado.id] ?? pontoDeVistaPadrao(selecionado)) : null}
+            modoPontoDeVista={modoPontoDeVista && selecionado !== null}
+            onPontoDeVista={(v) => selecionado && setPontosDeVista((atual) => ({ ...atual, [selecionado.id]: v }))}
+            onSairPontoDeVista={() => {
+              setModoPontoDeVista(false);
+              // O svg perde o tabIndex ao sair do modo: devolve o foco ao botão que o liga.
+              setTimeout(() => botaoPontoDeVistaRef.current?.focus(), 0);
+            }}
           />
           <p className="text-xs text-neutral-600">
             Clique num cômodo, parede, abertura ou móvel para editar. Arraste os pontos (ou use as setas: 0,05 m; com Shift,
@@ -606,6 +852,13 @@ function EditorComMaquete({
             onMoverFoto={moverFoto}
             onRemoverFoto={(chave) => setFotos((atual) => atual.filter((f) => f.chave !== chave))}
             onOrigem={(chave, origem) => setFotos((atual) => atual.map((f) => (f.chave === chave ? { ...f, origem } : f)))}
+            onGerarIa={() => void gerarFotoIa(selecionado.id)}
+            gerandoIa={gerandoIa}
+            motivoSemIa={motivoSemIa}
+            botaoIaRef={botaoIaRef}
+            botaoPontoDeVistaRef={botaoPontoDeVistaRef}
+            modoPontoDeVista={modoPontoDeVista}
+            onAlternarPontoDeVista={() => setModoPontoDeVista((m) => !m)}
           />
         ) : (
           <p className="rounded-md border border-dashed border-neutral-300 p-4 text-sm text-neutral-600">
@@ -626,6 +879,25 @@ function EditorComMaquete({
         onRemover={(chave) => setFotos((atual) => atual.filter((f) => f.chave !== chave))}
       />
 
+      <DialogoFotoIa
+        imagem={fotoIa?.imagem ?? null}
+        nomeComodo={dados.comodos.find((c) => c.id === fotoIa?.comodoId)?.nome ?? ""}
+        gerando={gerandoIa}
+        aceitando={aceitandoIa}
+        devolverFocoA={botaoIaRef}
+        onAceitar={() => void aceitarFotoIa()}
+        onGerarOutra={() => fotoIa && void gerarFotoIa(fotoIa.comodoId)}
+        onDescartar={descartarFotoIa}
+      />
+      <DialogoPlantaHumanizada
+        imagem={previaPlanta}
+        gerando={gerandoPlanta}
+        aceitando={aceitandoPlanta}
+        devolverFocoA={botaoPlantaRef}
+        onAceitar={() => void aceitarPlanta()}
+        onGerarDeNovo={(correcao) => void gerarPlantaHumanizada(correcao)}
+        onDescartar={descartarPlanta}
+      />
       <ConfirmarAcao
         aberto={confirmando === "gerar"}
         titulo="Gerar de novo?"
