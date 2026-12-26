@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
+import { useId, useState, type ChangeEvent, type Ref } from "react";
 import { uploadImagemImovel } from "@/app/actions/admin-imoveis";
 import { ACABAMENTOS, ROTULOS_ACABAMENTO, acabamentoDoPiso, type Acabamento } from "@/lib/maquete/acabamentos";
 import { areaPoligono } from "@/lib/maquete/calibrar";
@@ -8,6 +8,7 @@ import { prepararImagem } from "@/lib/imoveis/redimensionar";
 import type { Comodo, TipoComodo } from "@/lib/maquete/tipos";
 import type { ImovelImagemGrupo } from "@/types/database";
 import { useToast } from "@/lib/admin/toast";
+import { fotoIaTravada } from "@/lib/maquete/vista";
 import type { FotoLocal } from "./edicao";
 
 export const ROTULOS_TIPO: Record<TipoComodo, string> = {
@@ -52,7 +53,20 @@ interface PainelComodoProps {
   onMoverFoto: (chave: string, delta: -1 | 1) => void;
   onRemoverFoto: (chave: string) => void;
   onOrigem: (chave: string, origem: FotoLocal["origem"]) => void;
+  /** Pede a imagem à IA a partir do ponto de vista do cômodo (prévia no `DialogoFotoIa`). */
+  onGerarIa: () => void;
+  gerandoIa: boolean;
+  /** Não nulo = botão travado, com o motivo logo abaixo. */
+  motivoSemIa: string | null;
+  /** O diálogo de prévia devolve o foco a este botão. */
+  botaoIaRef?: Ref<HTMLButtonElement>;
+  /** Modo "Escolher ponto de vista" da planta 2D (a câmera da foto por IA). */
+  modoPontoDeVista: boolean;
+  onAlternarPontoDeVista: () => void;
+  botaoPontoDeVistaRef?: Ref<HTMLButtonElement>;
 }
+
+const TITULO_ORIGEM_TRAVADA = "Imagem gerada por IA, com o aviso “Imagem ilustrativa” na própria foto: a origem não pode mudar.";
 
 const CAMPO =
   "w-full rounded-md border border-neutral-300 px-2 py-2 text-sm focus:border-[var(--jade)] focus:outline-none focus:ring-1 focus:ring-[var(--jade)]";
@@ -70,7 +84,15 @@ export function PainelComodo({
   onMoverFoto,
   onRemoverFoto,
   onOrigem,
+  onGerarIa,
+  gerandoIa,
+  motivoSemIa,
+  botaoIaRef,
+  modoPontoDeVista,
+  onAlternarPontoDeVista,
+  botaoPontoDeVistaRef,
 }: PainelComodoProps) {
+  const idMotivoIa = useId();
   const [escolhendo, setEscolhendo] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const { mostrarToast } = useToast();
@@ -163,8 +185,10 @@ export function PainelComodo({
                   Origem
                   <select
                     value={f.origem}
+                    disabled={fotoIaTravada(f)}
+                    title={fotoIaTravada(f) ? TITULO_ORIGEM_TRAVADA : undefined}
                     onChange={(e) => onOrigem(f.chave, e.target.value as FotoLocal["origem"])}
-                    className={`${CAMPO} mt-1`}
+                    className={`${CAMPO} mt-1 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-600`}
                   >
                     <option value="construtora">Construtora</option>
                     <option value="ia">Gerada por IA (imagem ilustrativa)</option>
@@ -222,7 +246,34 @@ export function PainelComodo({
               className="sr-only"
             />
           </label>
+          <button
+            ref={botaoIaRef}
+            type="button"
+            disabled={gerandoIa || motivoSemIa !== null}
+            aria-describedby={motivoSemIa ? idMotivoIa : undefined}
+            onClick={onGerarIa}
+            className={BOTAO_PEQUENO}
+          >
+            {gerandoIa ? "Gerando imagem… pode levar alguns minutos" : "Gerar imagem por IA"}
+          </button>
+          <button
+            ref={botaoPontoDeVistaRef}
+            type="button"
+            aria-pressed={modoPontoDeVista}
+            onClick={onAlternarPontoDeVista}
+            className={`${BOTAO_PEQUENO} ${modoPontoDeVista ? "border-[var(--ouro)] bg-[var(--marfim)]" : ""}`}
+          >
+            Escolher ponto de vista
+          </button>
         </div>
+        {modoPontoDeVista ? (
+          <p className="mt-1 text-xs text-neutral-700">Clique onde fica a câmera e arraste para onde ela olha.</p>
+        ) : null}
+        {motivoSemIa ? (
+          <p id={idMotivoIa} className="mt-1 text-xs text-[var(--bronze)]">
+            {motivoSemIa}
+          </p>
+        ) : null}
 
         {escolhendo ? (
           <div className="mt-3 space-y-3 rounded-md bg-[var(--marfim)] p-3">

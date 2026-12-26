@@ -1,5 +1,6 @@
 import "server-only";
 import { PROMPT_PLANTA, SCHEMA_RESPOSTA } from "./prompt";
+import { lerImagemDaInteracao } from "./fotos-ia";
 import type { RespostaGemini } from "./tipos";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -64,4 +65,94 @@ export async function reconhecerPlanta(
     console.error("[maquete] resposta do Gemini ilegível:", e instanceof Error ? e.message : "erro");
     return { erro: "GEMINI_FALHOU" };
   }
+}
+
+const LIMITE_DETALHE = 300;
+
+/**
+ * Motivo do erro devolvido pela API (`error.message` e `error.status`), truncado. Só o corpo da
+ * resposta: nunca a chave, os cabeçalhos nem o corpo da requisição.
+ */
+async function detalheDoErro(res: Response): Promise<string> {
+  try {
+    const texto = await res.text();
+    let detalhe = texto;
+    try {
+      const e = (JSON.parse(texto) as { error?: { message?: unknown; status?: unknown } }).error;
+      const partes = [e?.status, e?.message].filter((x): x is string => typeof x === "string" && x !== "");
+      if (partes.length) detalhe = partes.join(": ");
+    } catch {
+      // corpo que não é JSON: usa o texto cru
+    }
+    return detalhe.slice(0, LIMITE_DETALHE);
+  } catch {
+    return "";
+  }
+}
+
+type ResultadoImagem = { imagem: { mime: string; base64: string } } | { erro: "GEMINI_FALHOU" | "GEMINI_TEMPO" | "SEM_IMAGEM" };
+
+const URL_INTERACOES = "https://generativelanguage.googleapis.com/v1beta/interactions";
+const TEMPO_IMAGEM_MS = 240_000;
+
+/**
+ * Gera uma imagem pela Interactions API (Nano Banana 3). O texto vai primeiro em `input`, depois as
+ * imagens em base64. Mesma regra de `reconhecerPlanta`: chave só no header; logs sem chave nem corpo.
+ */
+export async function gerarImagemGemini(
+  entradas: { mime: string; dados: Uint8Array }[],
+  prompt: string,
+  cfg: Cfg,
+  opcoes: { proporcao: string },
+): Promise<ResultadoImagem> {
+  const corpo = {
+    model: cfg.modelo,
+    input: [
+      { type: "text", text: prompt },
+      ...entradas.map((e) => ({ type: "image", mime_type: e.mime, data: Buffer.from(e.dados).toString("base64") })),
+    ],
+    response_format: { type: "image", mime_type: "image/jpeg", aspect_ratio: opcoes.proporcao, image_size: "2K" },
+  };
+
+  let res: Response;
+  try {
+    res = await fetch(URL_INTERACOES, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.chave, "Api-Revision": "2026-05-20" },
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(TEMPO_IMAGEM_MS),
+    });
+  } catch (e) {
+    const nome = e instanceof Error ? e.name : "";
+    if (nome === "AbortError" || nome === "TimeoutError") {
+      console.error("[maquete] Gemini (imagem) excedeu o tempo.");
+      return { erro: "GEMINI_TEMPO" };
+    }
+    console.error("[maquete] falha de rede ao chamar o Gemini (imagem):", nome || "erro");
+    return { erro: "GEMINI_FALHOU" };
+  }
+
+  if (!res.ok) {
+    console.error("[maquete] Gemini (imagem) respondeu com status", res.status, await detalheDoErro(res));
+    return { erro: "GEMINI_FALHOU" };
+  }
+
+  let json: unknown;
+  try {
+    json = await res.json();
+  } catch (e) {
+    const nome = e instanceof Error ? e.name : "";
+    if (nome === "AbortError" || nome === "TimeoutError") {
+      console.error("[maquete] Gemini (imagem) excedeu o tempo ao ler a resposta.");
+      return { erro: "GEMINI_TEMPO" };
+    }
+    console.error("[maquete] resposta do Gemini (imagem) ilegível:", nome || "erro");
+    return { erro: "GEMINI_FALHOU" };
+  }
+  const imagem = lerImagemDaInteracao(json);
+  if (!imagem) {
+    console.error("[maquete] Gemini (imagem) não devolveu imagem.");
+    return { erro: "SEM_IMAGEM" };
+  }
+  return { imagem };
 }

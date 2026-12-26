@@ -37,7 +37,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 `content/blog/` são referência histórica do texto migrado, não fonte de
 renderização.
 
-Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2436 passando + 1 *expected fail*, que é intencional
+Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2579 passando + 1 *expected fail*, que é intencional
 e deve continuar existindo. Cobertura: `npm run test:cobertura` (v8, só `lib/` e
 `app/actions/`); o CI roda este comando e **falha abaixo do piso** de `vitest.config.ts`
 (linha de base de 2026-12-21: 78,60% instruções, 75,95% ramos, 81,80% funções, 80,97% linhas;
@@ -46,7 +46,7 @@ O Supabase falso dos testes (`tests/apoio/supabase-falso.ts`) é **estrito**: ca
 consome uma resposta programada e **chamada sem resposta falha** (inclusive se a action
 engolir o erro: `tests/apoio/preparar-falso.ts` reprova o teste no `afterEach`). Resposta que
 deve valer para várias chamadas é `programarPadrao`/`programarRpcPadrao`, explícita. Ele aceita
-`upsert`, `order` e `limit`: não contorne o fake no código de produção. Migrations em `supabase/migrations/`; a última é a **044**.
+`upsert`, `order` e `limit`: não contorne o fake no código de produção. Migrations em `supabase/migrations/`; a última é a **045**.
 
 **Migrations são aplicadas pelo workflow `.github/workflows/migrations-supabase.yml`**:
 o merge em `Preview` roda `supabase db push` no job `aplicar` (environment
@@ -433,12 +433,13 @@ Visualizador 3D de planta por tipologia na página do lançamento, com editor 2D
   com `to authenticated`. pgTAP em `supabase/tests/10_maquetes.sql`.
 - **`dados` em metros**, origem no canto superior esquerdo da planta, Y para baixo. Contrato em
   `lib/maquete/tipos.ts`; mudou o formato, mude lá e no schema zod.
+- **Migration 045**: três colunas em `imovel_maquetes` (`planta_humanizada_url`, `planta_humanizada_original`, `planta_humanizada_em`), sem policy nova (herda a RLS da 044). Pelo PostgREST o `anon` lê essas colunas de maquete publicada (aceito: a imagem já é pública). A rota `POST /api/admin/maquete/planta-humanizada/` só gera e devolve data URL; quem grava é `definirPlantaHumanizada` (valida `ia-<uuid>` igual em `url` e `original`).
 - **Calibração** (`lib/maquete/calibrar.ts`): escala pela área da tipologia com
   `FATOR_PAREDES = 0.90` (área útil ≈ 90% da bruta); cômodos `externo` e `garagem` ficam
   **fora** da soma (`TIPOS_FORA_DA_CALIBRACAO`).
 - **Gemini só no servidor** (`lib/maquete/gemini.ts`): `GEMINI_API_KEY` e `GEMINI_MODELO` (opcional),
-  chave no header `x-goog-api-key`, nunca na URL, nunca `NEXT_PUBLIC_`, nunca em log. A chave existe só
-  no ambiente Production da Vercel (preview e produção usam o mesmo banco).
+  chave no header `x-goog-api-key`, nunca na URL, nunca `NEXT_PUBLIC_`, nunca em log. A chave existe nos
+  ambientes Production e Preview da Vercel (preview e produção usam o mesmo banco).
 - **Rota `POST /api/admin/maquete/gerar/`** é síncrona, com `maxDuration = 120` (confirmar fluid compute
   na Vercel; senão a geração precisa virar assíncrona). Rotas POST do admin conferem a origem com
   `origemDeOutroSite` (`lib/admin/origem.ts`, helper compartilhado). Todo erro faz `console.error` antes
@@ -459,8 +460,20 @@ Visualizador 3D de planta por tipologia na página do lançamento, com editor 2D
   prefixo da geração (`c<base36>-N`) para nunca reaproveitar id antigo. **As fotos não se perdem**:
   `lib/maquete/religar.ts` religa cada foto ao cômodo novo de mesmo tipo e nome (ou de maior
   sobreposição); o que não casar vai para a bandeja "fotos sem cômodo" do editor.
-- **Fase 2 pendente**: fotos geradas por IA (render do cômodo). A coluna `imovel_maquete_fotos.origem` já
-  aceita `ia` (a página mostra o selo "Imagem ilustrativa" e o `alt` ganha o mesmo aviso); falta a geração.
+- **Fase 2: foto do cômodo por IA, a partir da planta humanizada.** Primeiro se gera e **aceita** a planta
+  humanizada da tipologia (`POST /api/admin/maquete/planta-humanizada/`; migration 045). Só então "Gerar imagem
+  por IA" libera (`motivoSemIa`: sem planta aceita → "Gere e aceite a planta humanizada primeiro."; geometria
+  não salva também bloqueia; fotos pendentes, não). A foto sai do **Nano Banana 3 pela Interactions API**
+  (`lib/maquete/gemini.ts`; modelo `gemini-nano-banana-3`, `GEMINI_MODELO_IMAGEM` opcional troca) com a planta
+  com a seta do ponto de vista, a planta humanizada e as fotos de referência. As rotas `planta-humanizada` e
+  `foto-ia` (`maxDuration = 300`) **não gravam nada**: só **Aceitar** no diálogo grava (upload com
+  `ilustrativa=1`, que queima o aviso "Imagem ilustrativa" e nomeia o arquivo `ia-<uuid>`, `ehArquivoIlustrativo`);
+  a foto entra com `origem: 'ia'` e o select de origem fica travado. **Ponto de vista** (`lib/maquete/ponto-de-vista.ts`,
+  puro): `{ camera, alvo }` em metros da planta, **transitório** (fica no estado do editor, não vai em `dados`, não
+  suja a maquete). Escolhe-se no botão "Escolher ponto de vista" **clicando e arrastando na planta 2D** (clique =
+  câmera dentro do cômodo; arrasto = para onde olha; setas movem 0,1 m, Shift+setas giram 10°, Esc sai); sem escolha
+  vale `pontoDeVistaPadrao` (`vista.ts`). O editor valida com `validarPontoDeVista` antes de chamar a rota, que
+  recebe `{ maqueteId, comodoId, camera, alvo }`. A captura da vista 3D (`CapturaDaVista`, `capturaRef`) não existe mais.
 - **Visual do visualizador**: parede em corte conforme o ângulo da câmera (`lib/maquete/corte.ts`, 1,0 m,
   com histerese de 0,15 m para não piscar); pisos por acabamento gerados em canvas em tempo de execução
   (sem arquivo em `public/`); móveis montados em peças (`lib/maquete/pecas-moveis.ts`, puro). Trocar por

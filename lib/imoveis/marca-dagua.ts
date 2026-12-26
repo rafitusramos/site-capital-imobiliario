@@ -1,5 +1,6 @@
 import "server-only";
-import sharp from "sharp";
+import sharp, { type OverlayOptions } from "sharp";
+import { AVISO_IA_BASE64 } from "./aviso-ia-asset";
 import { MARCA_DAGUA_BASE64 } from "./marca-dagua-asset";
 
 /**
@@ -40,13 +41,25 @@ function carregarMarca(): Buffer {
   return marcaCache;
 }
 
+// Aviso "Imagem ilustrativa" (fotos geradas por IA): mesmo motivo do selo —
+// base64 embutido, nunca lido de `public/`. Fonte: scripts/gerar-asset-aviso-ia.mjs.
+let avisoCache: Buffer | null = null;
+
+function carregarAviso(): Buffer {
+  if (!avisoCache) avisoCache = Buffer.from(AVISO_IA_BASE64, "base64");
+  return avisoCache;
+}
+
 /**
  * Recebe o buffer bruto de uma imagem enviada no admin e devolve o WebP já
  * com o selo queimado. Lança se o `sharp` não conseguir decodificar `entrada`
  * — subir a imagem sem marca por engolir o erro seria justamente o silêncio
  * que esta função existe para evitar.
  */
-export async function aplicarMarcaDagua(entrada: Buffer): Promise<Buffer> {
+export async function aplicarMarcaDagua(
+  entrada: Buffer,
+  opcoes?: { ilustrativa?: boolean },
+): Promise<Buffer> {
   // `.rotate()` sem argumento aplica a orientação do EXIF: sem isso, uma foto
   // de celular tirada na vertical é composta deitada e o selo cai no canto
   // errado. `metadata().autoOrient` é que reflete essa orientação já
@@ -111,11 +124,36 @@ export async function aplicarMarcaDagua(entrada: Buffer): Promise<Buffer> {
   const top = Math.max(0, altura - seloInfo.height - margem);
   const left = Math.max(0, largura - seloInfo.width - margem);
 
+  const camadas: OverlayOptions[] = [{ input: seloComOpacidade, top, left }];
+
+  if (opcoes?.ilustrativa) {
+    // Aviso "Imagem ilustrativa" no canto inferior esquerdo: mesma margem e
+    // mesma regra de escala do selo. O PNG já é translúcido (fundo escuro), por
+    // isso não passa pelo rebaixe de opacidade do selo.
+    const avisoBase = sharp(carregarAviso());
+    const avisoMeta = await avisoBase.metadata();
+    const avisoLargura = avisoMeta.width ?? larguraSeloAlvo;
+    const avisoAltura = avisoMeta.height ?? larguraSeloAlvo;
+    const alturaAvisoAlvo = larguraSeloAlvo * (avisoAltura / avisoLargura);
+    const fatorAviso = Math.min(
+      1,
+      areaUtilLargura / larguraSeloAlvo,
+      areaUtilAltura / alturaAvisoAlvo,
+    );
+    const larguraAviso = Math.max(1, Math.round(larguraSeloAlvo * fatorAviso));
+    const { data: avisoPng, info: avisoInfo } = await avisoBase
+      .resize({ width: larguraAviso })
+      .png()
+      .toBuffer({ resolveWithObject: true });
+    camadas.push({
+      input: avisoPng,
+      top: Math.max(0, altura - avisoInfo.height - margem),
+      left: Math.min(margem, Math.max(0, largura - avisoInfo.width)),
+    });
+  }
+
   // Saída padronizada em WebP: o re-encode já é inevitável, o mime é aceito
   // pelo bucket, e o `sharp` descarta EXIF por padrão — de quebra some o GPS
   // embutido em foto de celular.
-  return imagem
-    .composite([{ input: seloComOpacidade, top, left }])
-    .webp({ quality: 82 })
-    .toBuffer();
+  return imagem.composite(camadas).webp({ quality: 82 }).toBuffer();
 }

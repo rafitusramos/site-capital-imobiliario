@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { exigirAdmin, idSchema } from "@/lib/admin/auth";
 import type { createClient } from "@/lib/supabase/server";
+import { PREFIXO_ILUSTRATIVA } from "@/lib/imoveis/ilustrativa";
 import { aplicarMarcaDagua } from "@/lib/imoveis/marca-dagua";
 import {
   imovelFormSchema,
@@ -49,7 +50,8 @@ type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 async function enviarImagem(
   supabase: SupabaseServerClient,
   arquivo: File,
-): Promise<{ url?: string; erro?: string }> {
+  opcoes?: { ilustrativa?: boolean },
+): Promise<{ url?: string; original?: string; erro?: string }> {
   if (!TIPOS_IMAGEM_PERMITIDOS.has(arquivo.type)) {
     return { erro: "Formato não suportado. Use JPEG, PNG, WEBP ou GIF." };
   }
@@ -58,14 +60,18 @@ async function enviarImagem(
   }
 
   const extensao = EXTENSAO_POR_MIME[arquivo.type];
-  const uuid = randomUUID();
+  // Imagem de IA: prefixo `ia-` nos dois buckets (mesmo UUID), é o marcador
+  // que o backfill e a página usam para saber que a foto é ilustrativa.
+  const prefixo = opcoes?.ilustrativa ? PREFIXO_ILUSTRATIVA : "";
+  const uuid = `${prefixo}${randomUUID()}`;
   const buffer = Buffer.from(await arquivo.arrayBuffer());
+  const caminhoOriginal = `${uuid}.${extensao}`;
 
   // Original sem marca primeiro, no bucket privado: é a única rota de volta
   // para refazer o selo depois. Falhou aqui, aborta antes de sequer marcar.
   const { error: erroOriginal } = await supabase.storage
     .from(BUCKET_IMAGENS_ORIGINAIS)
-    .upload(`${uuid}.${extensao}`, buffer, { contentType: arquivo.type, upsert: false });
+    .upload(caminhoOriginal, buffer, { contentType: arquivo.type, upsert: false });
   if (erroOriginal) {
     console.error("[enviarImagem] falha ao subir o original:", erroOriginal);
     return { erro: "Não foi possível enviar a imagem." };
@@ -73,7 +79,7 @@ async function enviarImagem(
 
   let marcada: Buffer;
   try {
-    marcada = await aplicarMarcaDagua(buffer);
+    marcada = await aplicarMarcaDagua(buffer, { ilustrativa: opcoes?.ilustrativa });
   } catch (erro) {
     // Registrar é obrigatório, não zelo: um `catch` mudo aqui já custou uma
     // investigação inteira. Todo upload em produção falhava com a mensagem
@@ -100,7 +106,7 @@ async function enviarImagem(
   }
 
   const { data } = supabase.storage.from(BUCKET_IMAGENS).getPublicUrl(caminho);
-  return { url: data.publicUrl };
+  return { url: data.publicUrl, original: caminhoOriginal };
 }
 
 function revalidarImoveis(slug: string) {
@@ -249,7 +255,7 @@ export async function excluirImovel(id: string, slug: string): Promise<AcaoResul
   return { sucesso: true };
 }
 
-export async function uploadImagemImovel(formData: FormData): Promise<AcaoResultado & { url?: string }> {
+export async function uploadImagemImovel(formData: FormData): Promise<AcaoResultado & { url?: string; original?: string }> {
   const { supabase, user, erro: erroAcesso } = await exigirAdmin();
   if (erroAcesso || !user) return { sucesso: false, erro: erroAcesso };
 
@@ -258,9 +264,11 @@ export async function uploadImagemImovel(formData: FormData): Promise<AcaoResult
     return { sucesso: false, erro: "Selecione uma imagem." };
   }
 
-  const resultado = await enviarImagem(supabase, arquivo);
+  const resultado = await enviarImagem(supabase, arquivo, {
+    ilustrativa: formData.get("ilustrativa") === "1",
+  });
   if (resultado.erro) return { sucesso: false, erro: resultado.erro };
-  return { sucesso: true, url: resultado.url };
+  return { sucesso: true, url: resultado.url, original: resultado.original };
 }
 
 /**
