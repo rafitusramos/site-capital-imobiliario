@@ -3,6 +3,7 @@
 import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import { useEffect, useState } from "react";
+import { ehHostDeProducao } from "@/lib/analytics/ambiente";
 import {
   lerConsentimento,
   podeRastrear,
@@ -78,6 +79,10 @@ export function Tags() {
 
   if (!habilitado) return null;
 
+  // `habilitado` só vira true no navegador (useEffect), então `window` existe aqui.
+  // Fora do domínio público (preview, localhost) nenhuma tag de terceiros entra; a
+  // Vercel Analytics fica, porque ela mesma separa preview de produção.
+  const emProducao = ehHostDeProducao(window.location.hostname);
   const gtagSrcId = GA4_ID || GOOGLE_ADS_ID;
 
   return (
@@ -102,7 +107,7 @@ export function Tags() {
         beforeSend={(evento) => (podeRastrear(lerConsentimento()) ? evento : null)}
       />
 
-      {gtagSrcId && (
+      {emProducao && gtagSrcId && (
         <>
           <Script
             src={`https://www.googletagmanager.com/gtag/js?id=${gtagSrcId}`}
@@ -121,7 +126,7 @@ export function Tags() {
         </>
       )}
 
-      {META_PIXEL_ID && (
+      {emProducao && META_PIXEL_ID && (
         <Script id="rt-meta-pixel-init" strategy="afterInteractive">
           {`
             !function(f,b,e,v,n,t,s)
