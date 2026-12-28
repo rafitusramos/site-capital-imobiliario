@@ -650,12 +650,17 @@ Sem Redux, sem Zustand, sem React Query. React 19 já dá o necessário:
   espelhado de volta com `history.replaceState` (sem nova entrada no histórico):
   recarregar ou mandar o link reproduz a visão. Serialização pura em
   `lib/crm/filtros-url.ts`; valor inválido é ignorado. Parâmetros: `q` (busca),
-  `resp` (uuid ou `sem`), `tag`, `fav=1`, `atrasados=1` (lembrete vencido),
+  `resp` (uuid ou `sem`), `tag`, `anuncio` (código de 6 caracteres do anúncio da Meta), `fav=1`, `atrasados=1` (lembrete vencido),
   `parados=1` (passou do SLA da etapa em dias úteis: estado `atencao` ou `parado` de
   `estadoDaEtapaDoLead`), `sem_lembrete=1`, `de`/`ate` (criação, `AAAA-MM-DD` no dia de
   São Paulo, ambos inclusivos) e `ordem`. Todos valem em qualquer origem, então
   as abas de origem levam os filtros junto; `lead`/`novo` não (são de um
   modal daquela aba), mas abrir e fechar o modal preserva os filtros.
+- **Origem do contato.** `leads.utm` vira texto em `lib/crm/origem-anuncio.ts`
+  ("Anúncio da Meta · código AB12CD") e aparece no topo do modal; sem utm, nada
+  aparece. O código é o `utm_content` dos links do hub de publicações
+  (`utm_source=meta`, `utm_medium=paid`). O filtro por anúncio é separado da
+  busca (que casaria "12" com telefones) e só surge quando a aba tem lead de anúncio.
 - **Exportar CSV** (botão só para admin): feito **no cliente** a partir das
   linhas já carregadas, filtradas e ordenadas como o operador as vê
   (`lib/crm/csv.ts`). Server action exigiria reimplementar os filtros no
