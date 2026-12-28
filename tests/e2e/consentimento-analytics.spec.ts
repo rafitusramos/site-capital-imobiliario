@@ -37,12 +37,17 @@ test.describe("consentimento e medição", () => {
     await expect(page.getByRole("dialog", { name: "Preferências de cookies e privacidade" })).toHaveCount(0);
   });
 
-  test("escolha 'aceito' guardada: o GA4 é carregado (Meta só se houver Pixel no deploy)", async ({ page }) => {
+  test("escolha 'aceito' guardada: GA4 e Meta só carregam no domínio de produção", async ({ page }) => {
     const vistas = await observarTerceiros(page);
     await guardarEscolha(page, "aceito");
     await page.goto("/");
     await aguardarHidratacao(page);
     await page.waitForLoadState("networkidle");
+    // Em preview e localhost nenhuma tag entra (lib/analytics/ambiente.ts): a suíte não polui o GA4.
+    if (new URL(page.url()).hostname !== "rtcapitalimobiliario.com.br") {
+      expect(vistas, `tags de medição fora de produção:\n${vistas.join("\n")}`).toEqual([]);
+      return;
+    }
     const ga = vistas.filter((u) => GA.test(u));
     test.skip(ga.length === 0, "deploy sem NEXT_PUBLIC_GA4_ID/GOOGLE_ADS_ID: não há tag para carregar");
     expect(ga.some((u) => u.includes("googletagmanager.com/gtag/js")), "gtag.js pedido").toBe(true);
