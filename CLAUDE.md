@@ -37,7 +37,7 @@ CRM de leads, que é a tela padrão de quem entra. O pipeline estático antigo
 `content/blog/` são referência histórica do texto migrado, não fonte de
 renderização.
 
-Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2579 passando + 1 *expected fail*, que é intencional
+Testes de banco (pgTAP) em `supabase/tests/*.sql` (ver "Testes de banco" abaixo). Suíte em Vitest: `npm test` — 2587 passando + 1 *expected fail*, que é intencional
 e deve continuar existindo. Cobertura: `npm run test:cobertura` (v8, só `lib/` e
 `app/actions/`); o CI roda este comando e **falha abaixo do piso** de `vitest.config.ts`
 (linha de base de 2026-12-21: 78,60% instruções, 75,95% ramos, 81,80% funções, 80,97% linhas;
@@ -625,7 +625,10 @@ Consentimento **opt-out** (`lib/consentimento.ts`): as tags carregam na entrada 
 param quando a pessoa recusa. Banner na primeira visita e link "Cookies e
 privacidade" no rodapé para rever a escolha.
 
-- **GA4** — ativo em produção.
+- **GA4** — ativo **só em produção**: GA4, Google Ads e Meta Pixel carregam apenas no host
+  `rtcapitalimobiliario.com.br` (`ehHostDeProducao`, `lib/analytics/ambiente.ts`), porque o E2E
+  roda nos previews e poluía os números. Relatório anterior à correção (dez/2026) precisa de
+  filtro por nome do host.
 - **Google Ads** — conversão `generate_lead` importada do GA4. Falta
   `NEXT_PUBLIC_GOOGLE_ADS_ID`, necessário só para remarketing e para a
   importação de conversão offline da Fase 2.
