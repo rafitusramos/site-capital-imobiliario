@@ -2,9 +2,11 @@ import { describe, expect, test } from "vitest";
 import {
   aplicarFiltros,
   buscarLeads,
+  codigosDeAnuncio,
   filtrarAtrasados,
   filtrarFavoritos,
   filtrarParados,
+  filtrarPorAnuncio,
   filtrarPorPeriodo,
   filtrarPorResponsavel,
   filtrarPorTag,
@@ -115,6 +117,33 @@ describe("filtrarPorResponsavel", () => {
 
   test("id específico filtra só aquele responsável", () => {
     expect(filtrarPorResponsavel(leads, "corretor-a")).toEqual([leads[0]]);
+  });
+});
+
+describe("filtro por anúncio", () => {
+  const utm = { utm_source: "meta", utm_medium: "paid", utm_content: "AB12CD" };
+  const leads = [
+    lead({ id: "1", utm: { ...utm, utm_content: "ZZ99ZZ" } }),
+    lead({ id: "2", utm }),
+    lead({ id: "3", utm: { ...utm, utm_content: "ab12cd" }, status: "simulacao" }),
+    lead({ id: "4", utm: { ...utm, utm_source: "newsletter" } }),
+    // "12" no telefone: na busca livre, este entraria junto.
+    lead({ id: "5", telefone: "19998121212" }),
+  ];
+
+  test("traz só os leads daquele anúncio", () => {
+    expect(filtrarPorAnuncio(leads, "AB12CD").map((l) => l.id)).toEqual(["2", "3"]);
+    expect(filtrarPorAnuncio(leads, undefined)).toEqual(leads);
+  });
+
+  test("combina com os outros filtros do quadro", () => {
+    const comFavorito = [...leads, lead({ id: "6", utm, favorito: true })];
+    expect(aplicarFiltros(comFavorito, { anuncio: "AB12CD", somenteFavoritos: true }).map((l) => l.id)).toEqual(["6"]);
+  });
+
+  test("lista os códigos presentes sem repetir", () => {
+    expect(codigosDeAnuncio(leads)).toEqual(["AB12CD", "ZZ99ZZ"]);
+    expect(codigosDeAnuncio([lead({ id: "1" })])).toEqual([]);
   });
 });
 
