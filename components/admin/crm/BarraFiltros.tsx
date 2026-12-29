@@ -21,6 +21,7 @@ export type AcaoFiltros =
   | { tipo: "BUSCA"; valor: string }
   | { tipo: "RESPONSAVEL"; valor: string | null | undefined }
   | { tipo: "TAG"; valor: string | undefined }
+  | { tipo: "ANUNCIO"; valor: string | undefined }
   | { tipo: "FAVORITOS"; valor: boolean }
   | { tipo: "ATRASADOS"; valor: boolean }
   | { tipo: "PARADOS"; valor: boolean }
@@ -39,6 +40,8 @@ export function reducerFiltros(estado: EstadoFiltros, acao: AcaoFiltros): Estado
       return { ...estado, responsavelId: acao.valor };
     case "TAG":
       return { ...estado, tag: acao.valor };
+    case "ANUNCIO":
+      return { ...estado, anuncio: acao.valor };
     case "FAVORITOS":
       return { ...estado, somenteFavoritos: acao.valor };
     case "ATRASADOS":
@@ -78,6 +81,8 @@ export type BarraFiltrosProps = {
   dispatch: (acao: AcaoFiltros) => void;
   corretores: { id: string; full_name: string }[];
   tags: { slug: string; label: string }[];
+  /** Códigos de anúncio presentes nesta aba; sem nenhum, o filtro não aparece. */
+  anuncios: string[];
   /** Só admin recebe o botão (QuadroCRM decide); exporta o que está na tela, já filtrado. */
   onExportar?: () => void;
   totalVisivel?: number;
@@ -93,9 +98,14 @@ export type BarraFiltrosProps = {
  * ref para focar o input a partir do documento inteiro.
  */
 export const BarraFiltros = forwardRef<HTMLInputElement, BarraFiltrosProps>(function BarraFiltros(
-  { filtros, dispatch, corretores, tags, onExportar, totalVisivel },
+  { filtros, dispatch, corretores, tags, anuncios, onExportar, totalVisivel },
   refBusca,
 ) {
+  // Um código vindo da URL (ou de outra aba) continua visível no seletor
+  // mesmo sem lead aqui: senão o quadro ficaria vazio sem explicação.
+  const opcoesAnuncio =
+    filtros.anuncio && !anuncios.includes(filtros.anuncio) ? [filtros.anuncio, ...anuncios] : anuncios;
+
   return (
     <div className="my-2 flex flex-wrap items-center gap-2">
       <label className="relative">
@@ -147,6 +157,29 @@ export const BarraFiltros = forwardRef<HTMLInputElement, BarraFiltrosProps>(func
             {tags.map((t) => (
               <option key={t.slug} value={t.slug}>
                 {t.label}
+              </option>
+            ))}
+          </select>
+        </>
+      ) : null}
+
+      {opcoesAnuncio.length > 0 ? (
+        <>
+          <label className="sr-only" htmlFor="filtro-anuncio">
+            Anúncio de origem
+          </label>
+          <select
+            id="filtro-anuncio"
+            value={filtros.anuncio ?? "todos"}
+            onChange={(e) =>
+              dispatch({ tipo: "ANUNCIO", valor: e.target.value === "todos" ? undefined : e.target.value })
+            }
+            className={CAMPO}
+          >
+            <option value="todos">Todos os anúncios</option>
+            {opcoesAnuncio.map((codigo) => (
+              <option key={codigo} value={codigo}>
+                Anúncio {codigo}
               </option>
             ))}
           </select>

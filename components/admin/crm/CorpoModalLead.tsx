@@ -1,6 +1,7 @@
 "use client";
 
 import { useCamposOrigem } from "@/components/admin/crm/useCamposOrigem";
+import { OrigemAnuncio } from "@/components/admin/crm/OrigemAnuncio";
 import { PainelComum } from "@/components/admin/crm/PainelComum";
 import { PainelOrigem } from "@/components/admin/crm/PainelOrigem";
 import { LinhaDoTempo } from "@/components/admin/crm/LinhaDoTempo";
@@ -54,6 +55,7 @@ export function CorpoModalLead({ detalhe, dominios, leadId, executarAcao, onMuda
 
   return (
     <div className="space-y-8">
+      <OrigemAnuncio utm={detalhe.lead.utm} />
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <PainelComum
           lead={detalhe.lead}

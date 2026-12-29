@@ -1,4 +1,5 @@
 import { FILTROS_INICIAIS, type CriterioOrdenacao, type EstadoFiltros } from "@/lib/crm/filtros";
+import { normalizarCodigoAnuncio } from "@/lib/crm/origem-anuncio";
 
 /**
  * Filtros do quadro na URL (docs/crm-spec.md §3.2): recarregar a página ou
@@ -8,7 +9,7 @@ import { FILTROS_INICIAIS, type CriterioOrdenacao, type EstadoFiltros } from "@/
  * `URLSearchParams`, sem tocar em `window` nem no roteador.
  *
  * Parâmetros (omitidos quando iguais ao padrão):
- *   q, resp (uuid | "sem"), tag, fav=1, atrasados=1, parados=1,
+ *   q, resp (uuid | "sem"), tag, anuncio (código de 6 caracteres), fav=1, atrasados=1, parados=1,
  *   sem_lembrete=1, de, ate (AAAA-MM-DD), ordem.
  * Valor inválido vindo de uma URL editada à mão é ignorado, nunca erro.
  */
@@ -17,6 +18,7 @@ const CHAVES_FILTRO = [
   "q",
   "resp",
   "tag",
+  "anuncio",
   "fav",
   "atrasados",
   "parados",
@@ -51,6 +53,7 @@ export function filtrosDaQuery(params: FonteParams): EstadoFiltros {
     busca: params.get("q") ?? "",
     responsavelId: resp === "sem" ? null : resp && UUID.test(resp) ? resp : undefined,
     tag: params.get("tag") || undefined,
+    anuncio: normalizarCodigoAnuncio(params.get("anuncio")) ?? undefined,
     somenteFavoritos: params.get("fav") === "1",
     somenteAtrasados: params.get("atrasados") === "1",
     somenteParados: params.get("parados") === "1",
@@ -73,6 +76,7 @@ export function filtrosParaQuery(atual: URLSearchParams, estado: EstadoFiltros):
   if (estado.responsavelId === null) params.set("resp", "sem");
   else if (estado.responsavelId !== undefined) params.set("resp", estado.responsavelId);
   if (estado.tag) params.set("tag", estado.tag);
+  if (estado.anuncio) params.set("anuncio", estado.anuncio);
   if (estado.somenteFavoritos) params.set("fav", "1");
   if (estado.somenteAtrasados) params.set("atrasados", "1");
   if (estado.somenteParados) params.set("parados", "1");
@@ -99,6 +103,7 @@ export function filtrosAtivos(f: EstadoFiltros): boolean {
     f.busca.trim() !== "" ||
     f.responsavelId !== undefined ||
     !!f.tag ||
+    !!f.anuncio ||
     f.somenteFavoritos ||
     f.somenteAtrasados ||
     f.somenteParados ||

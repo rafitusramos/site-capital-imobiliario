@@ -1,4 +1,5 @@
 import { estaAtrasado } from "@/lib/crm/lembretes";
+import { codigoDoAnuncio } from "@/lib/crm/origem-anuncio";
 import { estadoDaEtapaDoLead } from "@/lib/crm/tempo";
 import type { LeadQuadroCRM } from "@/lib/queries/admin-crm";
 
@@ -56,6 +57,25 @@ export function filtrarPorResponsavel<T extends LeadQuadroCRM>(
 export function filtrarPorTag<T extends LeadQuadroCRM>(leads: T[], tag: string | undefined): T[] {
   if (!tag) return leads;
   return leads.filter((lead) => lead.tags.includes(tag));
+}
+
+/**
+ * Só os leads trazidos por um anúncio da Meta. Filtro próprio, e não a busca
+ * livre: "AB12CD" na busca casaria com todo telefone que contém "12".
+ */
+export function filtrarPorAnuncio<T extends LeadQuadroCRM>(leads: T[], codigo: string | undefined): T[] {
+  if (!codigo) return leads;
+  return leads.filter((lead) => codigoDoAnuncio(lead.utm) === codigo);
+}
+
+/** Códigos de anúncio presentes na lista, sem repetição e em ordem alfabética. */
+export function codigosDeAnuncio(leads: LeadQuadroCRM[]): string[] {
+  const codigos = new Set<string>();
+  for (const lead of leads) {
+    const codigo = codigoDoAnuncio(lead.utm);
+    if (codigo) codigos.add(codigo);
+  }
+  return [...codigos].sort();
 }
 
 export function filtrarFavoritos<T extends LeadQuadroCRM>(leads: T[], somenteFavoritos: boolean | undefined): T[] {
@@ -118,6 +138,8 @@ export type FiltrosQuadro = {
   busca?: string;
   responsavelId?: string | null;
   tag?: string;
+  /** Código do anúncio da Meta (lib/crm/origem-anuncio.ts). */
+  anuncio?: string;
   somenteFavoritos?: boolean;
   somenteAtrasados?: boolean;
   somenteParados?: boolean;
@@ -137,6 +159,7 @@ export function aplicarFiltros<T extends LeadQuadroCRM>(
   if (filtros.busca) resultado = buscarLeads(resultado, filtros.busca);
   resultado = filtrarPorResponsavel(resultado, filtros.responsavelId);
   resultado = filtrarPorTag(resultado, filtros.tag);
+  resultado = filtrarPorAnuncio(resultado, filtros.anuncio);
   resultado = filtrarFavoritos(resultado, filtros.somenteFavoritos);
   resultado = filtrarAtrasados(resultado, filtros.somenteAtrasados, agora);
   resultado = filtrarParados(resultado, filtros.somenteParados, agora);
@@ -161,6 +184,7 @@ export type EstadoFiltros = {
   /** `undefined` = todos; `null` = sem responsável; string = um corretor específico. */
   responsavelId: string | null | undefined;
   tag: string | undefined;
+  anuncio: string | undefined;
   somenteFavoritos: boolean;
   somenteAtrasados: boolean;
   somenteParados: boolean;
@@ -174,6 +198,7 @@ export const FILTROS_INICIAIS: EstadoFiltros = {
   busca: "",
   responsavelId: undefined,
   tag: undefined,
+  anuncio: undefined,
   somenteFavoritos: false,
   somenteAtrasados: false,
   somenteParados: false,

@@ -11,12 +11,13 @@ describe("filtrosDaQuery", () => {
 
   test("lê todos os parâmetros", () => {
     const q = new URLSearchParams(
-      `q=jose&resp=${UUID}&tag=vip&fav=1&atrasados=1&parados=1&sem_lembrete=1&de=2026-07-01&ate=2026-07-31&ordem=maior-valor`,
+      `q=jose&resp=${UUID}&tag=vip&anuncio=ab12cd&fav=1&atrasados=1&parados=1&sem_lembrete=1&de=2026-07-01&ate=2026-07-31&ordem=maior-valor`,
     );
     expect(filtrosDaQuery(q)).toEqual({
       busca: "jose",
       responsavelId: UUID,
       tag: "vip",
+      anuncio: "AB12CD",
       somenteFavoritos: true,
       somenteAtrasados: true,
       somenteParados: true,
@@ -32,7 +33,7 @@ describe("filtrosDaQuery", () => {
   });
 
   test("valores inválidos são ignorados em vez de quebrar a página", () => {
-    const f = filtrosDaQuery(new URLSearchParams("resp=nao-e-uuid&de=ontem&ate=2026-02-31&ordem=xyz&fav=talvez"));
+    const f = filtrosDaQuery(new URLSearchParams("resp=nao-e-uuid&de=ontem&ate=2026-02-31&ordem=xyz&fav=talvez&anuncio=curto"));
     expect(f).toEqual(FILTROS_INICIAIS);
   });
 });
@@ -46,6 +47,7 @@ describe("filtrosParaQuery", () => {
     const estado = {
       ...FILTROS_INICIAIS,
       busca: "ana costa",
+      anuncio: "AB12CD",
       responsavelId: null,
       somenteParados: true,
       semLembrete: true,
@@ -65,6 +67,10 @@ describe("filtrosParaQuery", () => {
 });
 
 describe("filtrosAtivos", () => {
+  test("filtro por anúncio conta como ativo", () => {
+    expect(filtrosAtivos({ ...FILTROS_INICIAIS, anuncio: "AB12CD" })).toBe(true);
+  });
+
   test("ordenação sozinha não conta como filtro ativo", () => {
     expect(filtrosAtivos({ ...FILTROS_INICIAIS, ordenacao: "maior-valor" })).toBe(false);
   });

@@ -101,6 +101,64 @@ test.describe("/admin/crm/financiamento/ — quadro", () => {
   });
 });
 
+test.describe("/admin/crm/financiamento/ — origem de anúncio", () => {
+  test("filtro por anúncio vem da URL, esvazia o quadro sem lead daquele código e sai ao limpar", async ({ page }) => {
+    await abrirAdmin(page, `/admin/crm/${ORIGEM}/?anuncio=zz99zz`);
+    const filtro = page.getByRole("combobox", { name: "Anúncio de origem" });
+    await expect(filtro).toHaveValue("ZZ99ZZ");
+    await expect(page.getByRole("button", { name: /^Lead .+, protocolo / })).toHaveCount(0);
+
+    await filtro.selectOption("todos");
+    await expect(page).not.toHaveURL(/anuncio=/);
+  });
+
+  for (const caso of [
+    {
+      nome: "com utm mostra a origem",
+      utm: { utm_source: "meta", utm_medium: "paid", utm_content: "AB12CD" },
+      texto: "Origem do contato: Anúncio da Meta · código AB12CD",
+    },
+    { nome: "sem utm não mostra nada", utm: {}, texto: null },
+  ]) {
+    test(`detalhe do lead ${caso.nome}`, async ({ page }) => {
+      // Lead inteiramente fictício, que só existe neste navegador: o id não existe no banco, o
+      // servidor responde `null` e a resposta é trocada aqui. Não depende do lead de QA nem grava nada.
+      const id = "00000000-0000-4000-8000-000000000001";
+      const criado = "2026-12-01T12:00:00.000Z";
+      const detalhe = {
+        lead: {
+          id, protocolo: "RT-TESTE-0001", tipo: "financiamento", status: "criado", nome: "Lead Fictício",
+          email: "teste@example.com", telefone: "19999998888", cpf: null, origem: null, pagina_url: null,
+          imovel_id: null, utm: caso.utm, corretor_id: null, enviado_whatsapp: false, enviado_crm: false,
+          consentimento_lgpd: true, consentimento_em: null, consentimento_whatsapp_em: null, motivo_perda: null,
+          motivo_obs: null, favorito: false, arquivado_em: null, arquivado_por: null, restaurado_em: null,
+          campos_extras: {}, status_alterado_em: criado, created_at: criado, updated_at: criado,
+        },
+        detalhe: { tipo: "financiamento", dados: null },
+        tags: [], timeline: [], lembretes: [], simulacoes: [],
+        usuario: { id: null, souAdmin: false },
+      };
+      await page.addInitScript((falso) => {
+        const original = window.fetch.bind(window);
+        window.fetch = async (alvo, opcoes) => {
+          const resposta = await original(alvo, opcoes);
+          if (!new Headers(opcoes?.headers).has("Next-Action")) return resposta;
+          const corpo = (await resposta.text()).replace(/^([0-9a-f]+):null$/m, (_, linha) => `${linha}:${JSON.stringify(falso)}`);
+          return new Response(corpo, { status: resposta.status, headers: resposta.headers });
+        };
+      }, detalhe);
+      await abrirAdmin(page, `/admin/crm/${ORIGEM}/?lead=${id}`);
+
+      const modal = page.getByRole("dialog", { name: /^Lead / });
+      await expect(modal.getByRole("heading", { name: "Dados do lead" })).toBeVisible();
+      await expect(modal.getByLabel("E-mail")).toHaveValue("teste@example.com");
+      const origem = modal.getByText("Origem do contato:");
+      if (caso.texto) await expect(origem.locator("..")).toHaveText(caso.texto);
+      else await expect(origem).toHaveCount(0);
+    });
+  }
+});
+
 test.describe("/admin/crm/arquivados/", () => {
   test("diálogo de exclusão exige motivo e Cancelar não exclui", async ({ page, acoesServidor }) => {
     await abrirAdmin(page, "/admin/crm/arquivados/");

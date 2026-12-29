@@ -16,7 +16,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { etapasDoTipo, etapaPorSlug } from "@/lib/crm/etapas";
-import { aplicarFiltros, ordenarLeads } from "@/lib/crm/filtros";
+import { aplicarFiltros, codigosDeAnuncio, ordenarLeads } from "@/lib/crm/filtros";
 import { filtrosAtivos, filtrosDaQuery, filtrosParaQuery } from "@/lib/crm/filtros-url";
 import { csvDoQuadro } from "@/lib/crm/csv";
 import { moverLead, arquivarLead, alternarFavorito } from "@/app/actions/admin-crm";
@@ -192,6 +192,8 @@ export function QuadroCRM({ tipo, leadsIniciais, contagensPorEtapa, dominios, le
     () => dominios.motivosPerda.map((m) => ({ slug: m.slug, label: m.label })),
     [dominios.motivosPerda],
   );
+
+  const anuncios = useMemo(() => codigosDeAnuncio(leadsIniciais), [leadsIniciais]);
 
   const filtroAtivo = filtrosAtivos(filtros);
 
@@ -369,6 +371,7 @@ export function QuadroCRM({ tipo, leadsIniciais, contagensPorEtapa, dominios, le
         dispatch={dispatchFiltros}
         corretores={dominios.corretores.map((c) => ({ id: c.id, full_name: c.full_name }))}
         tags={dominios.tags}
+        anuncios={anuncios}
         onExportar={souAdmin ? exportarCsv : undefined}
         totalVisivel={leadsFiltrados.length}
       />
